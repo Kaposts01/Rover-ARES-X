@@ -1241,3 +1241,22 @@ button.badge-reglas { border: 0; cursor: pointer; margin: 6px 0 0; width: auto; 
 .cond-filas .fila.cond-larga .valor { display: block; margin-top: 2px; text-align: left; font-weight: 400; color: var(--texto-suave, #b5c8d1); }
 /* con el tutorial abierto, los avisos de logro no tapan su tarjeta: los logros nuevos se ven luego en la pantalla final */
 body.tutorial-activo .fn-avisos { display: none; }
+
+/* ---------- ronda 24 ---------- */
+/* «persecución» (estado de un dron): ninguna regla de ruptura por letra; la fila pasa el valor a otra línea si no cabe y la lista se parte en las comas */
+#hud .fila:has(#h-drones) { flex-wrap: wrap; }
+#h-drones { flex: 1 1 auto; min-width: min-content; overflow-wrap: normal; word-break: normal; hyphens: none; text-align: right; }
+.hud-grid .fila .valor#h-drones { overflow-wrap: normal; min-width: min-content; }
+/* botón visible tras mover la vista a mano */
+.volver-a-seguir { position: fixed; top: 64px; left: var(--centro, 50%); transform: translateX(-50%); z-index: 41; padding: 8px 16px; border-radius: 999px;
+  background: rgba(10, 20, 36, 0.94); color: #bff4ff; border: 1px solid rgba(95, 230, 255, 0.6); font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.volver-a-seguir:hover, .volver-a-seguir:focus-visible { background: rgba(30, 60, 90, 0.96); outline: 2px solid var(--acento); outline-offset: 2px; }
+body.cine .volver-a-seguir, body.final-activa .volver-a-seguir { display: none; }
+/* récords con la fórmula anterior: sección plegada, aparte del ranking */
+.vx-anteriores { margin: 14px 0 6px; padding: 8px 12px; border: 1px dashed var(--borde); border-radius: 10px; opacity: 0.85; }
+.vx-anteriores > summary { cursor: pointer; font-weight: 600; color: var(--texto-suave); }
+/* éxito con daño térmico y causa de una misión fallida (pantalla final y resumen de la meta) */
+.fn-aviso-dano { margin: 8px 0 0; padding: 7px 12px; border-radius: 8px; background: rgba(255, 180, 84, 0.16); border: 1px solid var(--acento-calido); color: #ffd9a0; font-weight: 600; font-size: 14px; }
+.fn-causa { margin: 6px 0 0; color: #ffb3bb; font-size: 14px; font-weight: 600; overflow-wrap: break-word; }
+#meta-resumen .meta-aviso-dano { color: #ffd9a0; font-weight: 600; }
+#meta-resumen .meta-causa { color: #ffb3bb; font-weight: 600; }

@@ -1,35 +1,36 @@
 // ARES-X · escena 3D del rover (ARX-04, ARX-05 y ARX-20: diseño realista). El motor está en Python; aquí solo se dibuja y se envían acciones.
 import * as THREE from "three";
 import { OrbitControls } from "/static/vendor/OrbitControls.js";
-import { iniciarLaboratorios, seguirPasoLaboratorio, reiniciarLaboratorios, abrirEdicionDifuso } from "/static/laboratorio.js?v=r15";
-import { coma, porcentaje, fraccionAPorcentaje, grados } from "/static/formato.js?v=r15";
-import * as efectos from "/static/efectos.js?v=r15";
-import * as adaptador from "/static/adaptador.js?v=r15";
-import { aplicarMoviles, reiniciarEventos } from "/static/moviles.js?v=r15";
-import { crearEvolucion } from "/static/evolucion3d.js?v=r15";
-import { crearEvolucionUI } from "/static/evolucion_ui.js?v=r15";
-import { adaptarEvolucion, desdeLaboratorio, serieConvergencia } from "/static/ag_evolucion_datos.js?v=r15";
-import { tieneObservada, colorCelda, MODOS, AVISO_SIN_OBSERVACION } from "/static/incertidumbre_datos.js?v=r15";
-import { crearHolograma } from "/static/holo3d.js?v=r15";
-import { adaptarHolo, ROTULO_HOLO } from "/static/holo_datos.js?v=r15";
-import { crearPanelIA } from "/static/panel_ia.js?v=r15";
-import { crearSonido } from "/static/sonido.js?v=r15";
-import { crearDefensa } from "/static/defensa.js?v=r15";
+import { iniciarLaboratorios, seguirPasoLaboratorio, reiniciarLaboratorios, abrirEdicionDifuso } from "/static/laboratorio.js?v=r24";
+import { coma, porcentaje, fraccionAPorcentaje, grados } from "/static/formato.js?v=r24";
+import * as efectos from "/static/efectos.js?v=r24";
+import * as adaptador from "/static/adaptador.js?v=r24";
+import { aplicarMoviles, reiniciarEventos } from "/static/moviles.js?v=r24";
+import { crearEvolucion } from "/static/evolucion3d.js?v=r24";
+import { crearEvolucionUI } from "/static/evolucion_ui.js?v=r24";
+import { adaptarEvolucion, desdeLaboratorio, serieConvergencia } from "/static/ag_evolucion_datos.js?v=r24";
+import { tieneObservada, colorCelda, MODOS, AVISO_SIN_OBSERVACION } from "/static/incertidumbre_datos.js?v=r24";
+import { crearHolograma } from "/static/holo3d.js?v=r24";
+import { adaptarHolo, ROTULO_HOLO } from "/static/holo_datos.js?v=r24";
+import { crearPanelIA } from "/static/panel_ia.js?v=r24";
+import { crearSonido } from "/static/sonido.js?v=r24";
+import { crearDefensa } from "/static/defensa.js?v=r24";
 import {
   EVO, reglasActivadas, vehiculoDe, Vehiculo, nombreModo, nombreTecnica, nombreEstado, nombreEstadoDron, nombresMotivos, nombreMotivo, limpiarAviso,
-  textoBateriaDifuso, resumenMeta, ayudaPuntaje, AYUDA_SITIOS_Y_CIENCIA, elVehiculo, plural, MARCA_EVENTO, celdasDeEvento, avisoEvento, ubicacionEvento, textoSinRecomendacion, TEXTO_REINTENTAR,
-} from "/static/textos.js?v=r15";
-import { crearMarcasEvento } from "/static/marcas_evento.js?v=r15";
-import { causaFinal, avisoDano } from "/static/final_datos.js?v=r15";
-import { crearRecords } from "/static/records.js?v=r15";
-import { textoNuevoRecord } from "/static/records_datos.js?v=r15";
-import { esCampoDeTexto, atajoDeJuegoPermitido } from "/static/entrada_datos.js?v=r15";
-import { crearComparar } from "/static/comparar.js?v=r15";
-import { crearTutorial } from "/static/tutorial.js?v=r15";
-import { TEXTO_CAMBIO_MODO } from "/static/tutorial_datos.js?v=r15";
-import { condicionesPlaneta, filasCondiciones, deltaPaso, perfilPlaneta, textoQueCambia } from "/static/planeta_datos.js?v=r15";
-import { crearAmbientePlaneta, crearObstaculoGigante } from "/static/planeta_escena.js?v=r15";
-import { generadorAleatorio, texturaParaPlaneta, normalParaPlaneta, obtenerTexturaSolar, texturaSombraRadial, obtenerTexturaCarbono } from "/static/texturas.js?v=r15";
+  textoBateriaDifuso, resumenMeta, ayudaPuntaje, AYUDA_SITIOS_Y_CIENCIA, elVehiculo, alVehiculo, plural, MARCA_EVENTO, celdasDeEvento, avisoEvento, ubicacionEvento, textoSinRecomendacion, TEXTO_REINTENTAR,
+} from "/static/textos.js?v=r24";
+import { crearMarcasEvento } from "/static/marcas_evento.js?v=r24";
+import { valorSelectorCamara, debeVolverASeguir, hayQueOfrecerSeguir, VISTAS_ORBITA } from "/static/camara_datos.js?v=r24";
+import { causaFinal, avisoDano } from "/static/final_datos.js?v=r24";
+import { crearRecords } from "/static/records.js?v=r24";
+import { textoNuevoRecord } from "/static/records_datos.js?v=r24";
+import { esCampoDeTexto, atajoDeJuegoPermitido } from "/static/entrada_datos.js?v=r24";
+import { crearComparar } from "/static/comparar.js?v=r24";
+import { crearTutorial } from "/static/tutorial.js?v=r24";
+import { TEXTO_CAMBIO_MODO } from "/static/tutorial_datos.js?v=r24";
+import { condicionesPlaneta, filasCondiciones, deltaPaso, perfilPlaneta, textoQueCambia, estiloRuta } from "/static/planeta_datos.js?v=r24";
+import { crearAmbientePlaneta, crearObstaculoGigante } from "/static/planeta_escena.js?v=r24";
+import { generadorAleatorio, texturaParaPlaneta, normalParaPlaneta, obtenerTexturaSolar, texturaSombraRadial, obtenerTexturaCarbono } from "/static/texturas.js?v=r24";
 
 const TIPO_OBSTACULO = 1;
 const TIPO_BARRANCO = 2;
@@ -167,7 +168,13 @@ controles.minPolarAngle = 0.2;                 // no se pasa por encima del ceni
 controles.maxPolarAngle = Math.PI / 2 - 0.05;  // la cámara no baja bajo el horizonte del suelo
 controles.screenSpacePanning = false;          // el desplazamiento sigue el suelo, no la pantalla
 controles.zoomSpeed = 0.35;
-controles.addEventListener("start", () => { camaraSiguiendo = false; });   // mover la cámara a mano deja de seguir                    // ARX-23: zoom más fino; el OrbitControls escala con la distancia
+// R24: mover la cámara a mano deja de seguir, pero ya no para siempre: se avisa con un botón y se vuelve a seguir sola (ver animar)
+let interaccionCamara = { activa: false, desde: performance.now() };
+controles.addEventListener("start", () => {
+  camaraSiguiendo = false; interaccionCamara = { activa: true, desde: performance.now() };
+  if (vistaOrbita !== "todo") { vistaOrbita = null; rotularSelectorCamara(); }   // ya no es el encuadre de «Mapa»; «Todo» se queda como vista fija
+});
+controles.addEventListener("end", () => { interaccionCamara = { activa: false, desde: performance.now() }; });
 const MARGEN_OBJETIVO = 4;                     // el objetivo de la cámara no sale del mapa más de esto
 let limitesMapa = null;
 let camaraSiguiendo = true;                    // ARX-62: la cámara sigue al rover salvo que el usuario la mueva                        // se fija al construir el mapa
@@ -289,8 +296,15 @@ const materiales = {
   buje: new THREE.MeshBasicMaterial({ color: 0xff9a3c, toneMapped: false }),
   acentoOscuro: new THREE.MeshStandardMaterial({ color: 0x3b5f8a, roughness: 0.4, metalness: 0.4 }),
 };
-const materialRutaPlan = new THREE.MeshBasicMaterial({ color: 0xffc857, toneMapped: false, transparent: true, opacity: 0.9 });
+const materialRutaPlan = new THREE.MeshBasicMaterial({ color: 0xffc857, toneMapped: false });
 const materialRutaReal = new THREE.MeshBasicMaterial({ color: 0x5fd3ff, toneMapped: false });
+const materialRutaBorde = new THREE.MeshBasicMaterial({ color: 0x0b1020, toneMapped: false, depthWrite: false });   // sin escribir profundidad: el trazo de color va encima del borde
+// R24: los colores de la ruta salen del planeta (estiloRuta): contraste con su suelo, con un borde de luminosidad opuesta
+function estiloRutaActual() {
+  const e = estiloRuta(planetaActivo);
+  materialRutaPlan.color.setHex(e.plan); materialRutaReal.color.setHex(e.real); materialRutaBorde.color.setHex(e.borde);
+  return e;
+}
 let recorridoRover = [];   // celdas visitadas en la partida actual
 // Color del dron según su estado de la máquina de estados (ARX-06)
 const COLOR_DRON = { patrulla: 0x40c060, alerta: 0xf0d040, persecucion: 0xf08030, ataque: 0xe03030 };
@@ -464,7 +478,7 @@ async function obtenerEvolucion() {
   if (r.ok) return adaptarEvolucion(r.cuerpo, { fuente: "motor" });
   if (r.cuerpo && r.cuerpo.hay_plan === false) return adaptarEvolucion({ hay_plan: false });
   if (new URLSearchParams(location.search).has("demo")) {   // ?demo: simulacro con ventanas y recargas, mientras el motor no publique el endpoint
-    const { simularEvolucion } = await import("/static/ag_evolucion_simulacro.js?v=r15");
+    const { simularEvolucion } = await import("/static/ag_evolucion_simulacro.js?v=r24");
     return adaptarEvolucion(simularEvolucion(contextoEvolucion(), { autonomia: 16 }), { fuente: "motor" });
   }
   const ag = await pedirSinAviso("/ag");   // respaldo: el laboratorio genético
@@ -1496,13 +1510,14 @@ function efectoDisparo(rumbo, impacto, destino = null) {
 }
 
 // Ruta planificada por el AG: línea punteada en ámbar sobre el suelo
-const geomTramo = new THREE.CylinderGeometry(0.035, 0.035, 1, 8);
+const geomTramo = new THREE.CylinderGeometry(1, 1, 1, 8);   // radio 1: se escala en x y z con el radio del estilo
 function puntoRuta(f, c) {
   return new THREE.Vector3(c + 0.5, alturaTerreno(c + 0.5, f + 0.5) + 0.09, f + 0.5);
 }
 function dibujarRuta(ruta) {
   grupoRuta.clear();
   if (!ruta || ruta.length < 2) return;
+  const estilo = estiloRutaActual();
   const puntos = ruta.map(([f, c]) => puntoRuta(f, c));
   const raya = 0.16;   // largo de cada raya; el hueco es igual
   for (let i = 1; i < puntos.length; i++) {
@@ -1514,11 +1529,16 @@ function dibujarRuta(ruta) {
     for (let t = 0; t < largo; t += 2 * raya) {
       const len = Math.min(raya, largo - t);
       if (len < 0.02) break;
-      const m = new THREE.Mesh(geomTramo, materialRutaPlan);
-      m.scale.set(1, len, 1);
-      m.position.copy(a).addScaledVector(dir, t + len / 2);
-      m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
-      grupoRuta.add(m);
+      const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+      const centro = new THREE.Vector3().copy(a).addScaledVector(dir, t + len / 2);
+      for (const [material, radio, alto] of [[materialRutaBorde, estilo.radioPlan + estilo.radioBorde, len + 0.03], [materialRutaPlan, estilo.radioPlan, len]]) {
+        const m = new THREE.Mesh(geomTramo, material);
+        m.scale.set(radio, alto, radio);
+        m.position.copy(centro);
+        m.quaternion.copy(q);
+        m.renderOrder = material === materialRutaBorde ? 1 : 2;
+        grupoRuta.add(m);
+      }
     }
   }
 }
@@ -1536,7 +1556,12 @@ function dibujarRecorrido() {
   const puntos = recorridoRover.map(([f, c]) => puntoRuta(f, c));
   const camino = new THREE.CurvePath();
   for (let i = 1; i < puntos.length; i++) camino.add(new THREE.LineCurve3(puntos[i - 1], puntos[i]));
-  grupoRecorrido.add(new THREE.Mesh(new THREE.TubeGeometry(camino, puntos.length * 8, 0.04, 8, false), materialRutaReal));
+  const estilo = estiloRutaActual();
+  const borde = new THREE.Mesh(new THREE.TubeGeometry(camino, puntos.length * 8, estilo.radioReal + estilo.radioBorde, 8, false), materialRutaBorde);
+  borde.renderOrder = 1;
+  const trazo = new THREE.Mesh(new THREE.TubeGeometry(camino, puntos.length * 8, estilo.radioReal, 8, false), materialRutaReal);
+  trazo.renderOrder = 2;
+  grupoRecorrido.add(borde, trazo);
 }
 
 // ---------- HUD y paneles ----------
@@ -1680,8 +1705,8 @@ function pintarHud(e) {
   if (botonRover) { botonRover.textContent = enSonda ? "Sonda" : "Rover"; botonRover.title = `Centrar en ${elVehiculo(enSonda ? "sonda" : "rover")}`; }
   // textos fijos del HTML que nombran al vehículo: siguen al modo (rover o sonda)
   const vh = enSonda ? "sonda" : "rover";
-  const rnaRest = document.getElementById("rna-restablecer"); if (rnaRest) rnaRest.textContent = `Celda frente a ${elVehiculo(vh)}`;
-  const pausaCam = document.getElementById("pausa-camara-texto"); if (pausaCam) pausaCam.textContent = `La cámara sigue a ${elVehiculo(vh)}`;
+  const rnaRest = document.getElementById("rna-restablecer"); if (rnaRest) rnaRest.textContent = `Celda frente ${alVehiculo(vh)}`;
+  const pausaCam = document.getElementById("pausa-camara-texto"); if (pausaCam) pausaCam.textContent = `La cámara sigue ${alVehiculo(vh)}`;
   if (enSonda) {
     document.getElementById("sonda-planeta").textContent = planetaActivo;
     document.getElementById("sonda-temp").textContent = `${grados(e.temperatura_interna)} (tolerancia ${grados(e.tolerancia)})`;
@@ -2064,7 +2089,7 @@ function valoresClave(f) {
   if (f.velocidad != null) partes.push(`v ${coma(f.velocidad, 3)}`);
   if (f.fitness != null) partes.push(`fitness ${coma(f.fitness, 2)}`);
   if (f.ruta_largo) partes.push(`ruta ${f.ruta_largo}`);
-  if (f.evento) partes.push(`evento ${f.evento}`);
+  if (f.evento) partes.push(`evento ${(MARCA_EVENTO[f.evento] || {}).rotulo || String(f.evento).replace(/_/g, " ")}`);
   if (f.intervencion) partes.push(`intervención ${f.intervencion}`);
   return partes.join(" · ");
 }
@@ -2400,7 +2425,7 @@ async function abrirVuelo(destino, { alOmitir = null } = {}) {
   try {
     // Carga perezosa: si un módulo del vuelo no carga, la partida sigue igual (con import estático rompería toda la app)
     const [datosV, { crearViaje }, { crearTarjetaViaje }] = await Promise.all([
-      import("/static/viaje_datos.js?v=r15"), import("/static/viaje3d.js?v=r15"), import("/static/viaje_tarjeta.js?v=r15")]);
+      import("/static/viaje_datos.js?v=r24"), import("/static/viaje3d.js?v=r24"), import("/static/viaje_tarjeta.js?v=r24")]);
     const { datosTarjeta, modoMovimiento, origenVuelo, pasoCarga, etapaCarga, textoEtapa, CIERRE_ESTATICO_S } = datosV;
     const reducido = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const modo = modoMovimiento(reducido, true);
@@ -2510,10 +2535,10 @@ async function correrIntro({ motivo = "abrir" } = {}) {
   try {
     const reducido = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
     const webgl = !!(renderer && renderer.getContext && renderer.getContext());
-    const { debeMostrarIntro, elegirCuerpo, datosCuerpo, GUARDA_PRIMER_CUADRO_S, CIERRE_INACTIVIDAD_S } = await import("/static/intro_datos.js?v=r15");
+    const { debeMostrarIntro, elegirCuerpo, datosCuerpo, GUARDA_PRIMER_CUADRO_S, CIERRE_INACTIVIDAD_S } = await import("/static/intro_datos.js?v=r24");
     if (!debeMostrarIntro({ motivo, activada: introActivada(), reducido, webgl })) return;
     if (!webgl || !planetasDatos) return;
-    const [{ crearIntro }, { crearTarjetaIntro }] = await Promise.all([import("/static/intro3d.js?v=r15"), import("/static/intro_tarjeta.js?v=r15")]);
+    const [{ crearIntro }, { crearTarjetaIntro }] = await Promise.all([import("/static/intro3d.js?v=r24"), import("/static/intro_tarjeta.js?v=r24")]);
     if (!tarjetaIntro) tarjetaIntro = crearTarjetaIntro(document.body);
     controles.enabled = false;   // la cámara de la partida no se mueve mientras dura la intro
     document.body.classList.add("intro-activa");   // oculta los paneles de la app mientras dura (CSS)
@@ -2587,7 +2612,7 @@ document.querySelectorAll(".casilla-final").forEach((c) => {
 });
 function cargarLogros() {
   if (!promesaLogros) {
-    promesaLogros = import("/static/final_logros.js?v=r15").then(({ crearLogros }) => {
+    promesaLogros = import("/static/final_logros.js?v=r24").then(({ crearLogros }) => {
       logrosPantalla = crearLogros({ contenedor: document.body, alDesbloquear: (l) => { logrosNuevos.push(l); } });
       return logrosPantalla;
     }).catch((e) => { console.warn("logros: no se pudo cargar el módulo", e); return null; });
@@ -2603,7 +2628,7 @@ function revisarEstadoLogros(datos) {
 }
 function cargarMomentos() {
   if (!promesaMomentos) {
-    promesaMomentos = import("/static/final_momentos.js?v=r15").then(({ crearMomentos }) => {
+    promesaMomentos = import("/static/final_momentos.js?v=r24").then(({ crearMomentos }) => {
       momentosPantalla = crearMomentos({ canvas: renderer.domElement, dibujar: () => renderer.render(scene, camara) });
       return momentosPantalla;
     }).catch((e) => { console.warn("momentos: no se pudo cargar el módulo", e); return null; });
@@ -2632,11 +2657,11 @@ async function correrFinal(codigo) {
   accionFinal = null;
   let inactividad = null, limpiarActividad = null;
   try {
-    const { debeMostrarFinal, normalizarResultado, CIERRE_INACTIVIDAD_S } = await import("/static/final_datos.js?v=r15");
+    const { debeMostrarFinal, normalizarResultado, CIERRE_INACTIVIDAD_S } = await import("/static/final_datos.js?v=r24");
     const reducido = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
     if (!debeMostrarFinal({ activada: finActivada(), reducido, terminal: ESTADOS_TERMINALES.includes(codigo) })) return;
     finCorriendo = true;
-    const { crearFinal } = await import("/static/final_tarjeta.js?v=r15");
+    const { crearFinal } = await import("/static/final_tarjeta.js?v=r24");
     await colaLogros;                                 // los logros del último paso ya están evaluados
     const m = await cargarMomentos();
     if (m && estado) m.alFinal({ paso: pasoActual(), codigo });
@@ -3794,7 +3819,7 @@ function cineCargar() {
   if (!cineCarga) {
     cineCarga = (async () => {
       const [datos, { crearDirector }, ui] = await Promise.all([
-        import("/static/cine_datos.js?v=r15"), import("/static/cine3d.js?v=r15"), import("/static/cine_ui.js?v=r15")]);
+        import("/static/cine_datos.js?v=r24"), import("/static/cine3d.js?v=r24"), import("/static/cine_ui.js?v=r24")]);
       const director = crearDirector({
         THREE, escena: scene, camara, controles, sueloEn: alturaTerreno, reducido: cineReducido(),
         celdas: () => limitesMapa || { columnas: 60, filas: 40 },
@@ -3851,7 +3876,7 @@ async function cinePostActivar(on) {
     if (!cinePostCarga) {
       const base = "/static/vendor/postprocessing/";
       cinePostCarga = Promise.all([
-        import("/static/cine_post.js?v=r15"), import(base + "EffectComposer.js"), import(base + "RenderPass.js"), import(base + "UnrealBloomPass.js"),
+        import("/static/cine_post.js?v=r24"), import(base + "EffectComposer.js"), import(base + "RenderPass.js"), import(base + "UnrealBloomPass.js"),
         import(base + "BokehPass.js"), import(base + "ShaderPass.js"), import(base + "OutputPass.js"), cineCargar()]).catch((e) => { cinePostCarga = null; throw e; });
     }
     const [{ crearPostproceso }, a, b, c, d, f, g] = await cinePostCarga;
@@ -4068,6 +4093,7 @@ document.getElementById("zoom-mas").addEventListener("click", () => { if (modoCa
 document.getElementById("zoom-menos").addEventListener("click", () => { if (modoCamara !== "orbita") fijarModoCamara("orbita"); zoomPaso(1 / PASO_ZOOM); });
 document.getElementById("encuadrar").addEventListener("click", () => {
   if (modoCamara !== "orbita") fijarModoCamara("orbita");   // las vistas fijas son de la órbita
+  vistaOrbita = null; rotularSelectorCamara();
   if (!grupoRover.children.length) return;
   camaraSiguiendo = true;
   const p = grupoRover.position;
@@ -4081,6 +4107,7 @@ document.getElementById("mapa-completo").addEventListener("click", () => {
   if (modoCamara !== "orbita") fijarModoCamara("orbita");   // las vistas fijas son de la órbita
   if (!mapa) return;
   camaraSiguiendo = false;
+  vistaOrbita = "todo"; rotularSelectorCamara();
   const cx = mapa.columnas / 2;
   const cz = mapa.filas / 2;
   const distancia = Math.max(mapa.columnas, mapa.filas) * 1.05;
@@ -4094,6 +4121,7 @@ document.getElementById("ver-mapa").addEventListener("click", () => {
   // Vista de mapa: desde arriba, siguiendo al rover (el giro libre sigue disponible)
   if (!grupoRover.children.length) return;
   camaraSiguiendo = true;
+  vistaOrbita = "mapa"; rotularSelectorCamara();
   const p = grupoRover.position;
   controles.target.set(p.x, p.y + 0.25, p.z);
   camara.position.set(p.x, p.y + 16, p.z + 9);
@@ -4228,6 +4256,12 @@ window.addEventListener("keydown", (ev) => {
 // prioridad. Los modos con el rover escriben la cámara con amortiguación y nunca bajan del terreno.
 const MODOS_CAMARA = [["orbita", "Órbita"], ["persecucion", "Persecución"], ["primera", "Primera persona"], ["cenital", "Cenital"]];
 let modoCamara = "orbita";
+let vistaOrbita = null;   // R24: encuadre puesto en órbita: "mapa", "todo" o null (el selector lo muestra)
+function rotularSelectorCamara() {
+  const sel = document.getElementById("modo-camara");
+  const v = valorSelectorCamara(modoCamara, vistaOrbita);
+  if (sel && sel.value !== v) sel.value = v;
+}
 const _camDestino = new THREE.Vector3(), _camMira = new THREE.Vector3(), _camMiraSuave = new THREE.Vector3();
 let _camMiraIniciada = false;
 function camaraDeModo(dt) {
@@ -4254,12 +4288,12 @@ function camaraDeModo(dt) {
 function fijarModoCamara(modo) {
   if (!MODOS_CAMARA.some(([m]) => m === modo)) modo = "orbita";
   modoCamara = modo;
+  vistaOrbita = null;
   _camMiraIniciada = false;
   controles.enabled = modo === "orbita";
   if (modo === "orbita") { camaraSiguiendo = true; controles.update(); }
   document.body.classList.toggle("camara-primera", modo === "primera");
-  const sel = document.getElementById("modo-camara");
-  if (sel && sel.value !== modo) sel.value = modo;
+  rotularSelectorCamara();
   try { localStorage.setItem("ares.camara", modo); } catch (e) { /* sin almacenamiento */ }
 }
 function montarSelectorCamara() {
@@ -4269,8 +4303,13 @@ function montarSelectorCamara() {
   etiqueta.title = "Modo de cámara (tecla C para cambiar)";
   etiqueta.append(document.createTextNode("Cámara "));
   const sel = document.createElement("select"); sel.id = "modo-camara";
-  for (const [v, t] of MODOS_CAMARA) { const o = document.createElement("option"); o.value = v; o.textContent = t; sel.append(o); }
-  sel.addEventListener("change", () => fijarModoCamara(sel.value));
+  for (const [v, t] of [...MODOS_CAMARA, ...VISTAS_ORBITA]) { const o = document.createElement("option"); o.value = v; o.textContent = t; sel.append(o); }
+  sel.addEventListener("change", () => {
+    // «Mapa» y «Mapa completo» son encuadres de la órbita: se piden con los mismos botones de la zona de vista
+    if (sel.value === "mapa") document.getElementById("ver-mapa").click();
+    else if (sel.value === "todo") document.getElementById("mapa-completo").click();
+    else { fijarModoCamara(sel.value); if (sel.value === "orbita") document.getElementById("encuadrar").click(); }
+  });
   etiqueta.append(sel);
   const cineB = document.getElementById("boton-cine");
   barra.insertBefore(etiqueta, cineB || null);
@@ -4283,6 +4322,30 @@ function montarSelectorCamara() {
   let guardado = "orbita";
   try { guardado = localStorage.getItem("ares.camara") || "orbita"; } catch (e) { /* sin almacenamiento */ }
   fijarModoCamara(guardado);
+}
+// R24: tras mover la vista a mano, un botón visible devuelve el seguimiento; además la cámara vuelve sola (ver revisarSeguimientoCamara)
+const botonVolverASeguir = document.createElement("button");
+botonVolverASeguir.id = "volver-a-seguir"; botonVolverASeguir.type = "button"; botonVolverASeguir.className = "volver-a-seguir oculto";
+botonVolverASeguir.addEventListener("click", () => seguirVehiculo());
+document.body.append(botonVolverASeguir);
+let _ultimaRevisionCamara = 0, _botonSeguirVisible = null;
+function revisarSeguimientoCamara() {
+  const ahora = performance.now();
+  if (ahora - _ultimaRevisionCamara < 250) return;
+  _ultimaRevisionCamara = ahora;
+  const hay = Boolean(grupoRover.children.length) && Boolean(mapa);
+  const oferta = hay && hayQueOfrecerSeguir({ siguiendo: camaraSiguiendo, modo: modoCamara, cineVivo: cineVivo() });
+  if (oferta && debeVolverASeguir({
+    siguiendo: camaraSiguiendo, modo: modoCamara, vistaOrbita, interactuando: interaccionCamara.activa,
+    segundosSinTocar: (ahora - interaccionCamara.desde) / 1000, vehiculoFuera: proyectarEvento(grupoRover.position).fuera,
+    seguirPermitido: document.getElementById("pausa-camara").checked, cineVivo: cineVivo(),
+  })) { camaraSiguiendo = true; if (vistaOrbita === "todo") { vistaOrbita = null; rotularSelectorCamara(); } }
+  const visible = oferta && !camaraSiguiendo && document.getElementById("menu").classList.contains("oculto");
+  if (visible !== _botonSeguirVisible) {
+    _botonSeguirVisible = visible;
+    botonVolverASeguir.classList.toggle("oculto", !visible);
+    botonVolverASeguir.textContent = `⌖ Volver a seguir ${alVehiculo(vehiculoActual())}`;
+  }
 }
 try { montarSelectorCamara(); } catch (e) { console.warn("modos de cámara: no se pudo montar el selector", e); }
 // Tecla C: recorre los modos (no actúa mientras se escribe en un campo ni con el director de cine)
@@ -4366,6 +4429,7 @@ function animar() {
   } else if (modoCamara !== "orbita" && grupoRover.children.length) {
     camaraDeModo(dt);               // persecución, primera persona o cenital: la cámara va con el rover
   } else {
+  revisarSeguimientoCamara();
   if (camaraSiguiendo && grupoRover.children.length) {
     if (encuadreEvento && performance.now() > encuadreEvento.hasta) encuadreEvento = null;
     const p = encuadreEvento ? encuadreEvento.punto : grupoRover.position;   // breve encuadre de un evento fuera de cuadro

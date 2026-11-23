@@ -1,4 +1,4 @@
-import { coma as comaFormato } from "./formato.js?v=r15";
+import { coma as comaFormato } from "./formato.js?v=r24";
 // Condiciones y aspecto de cada planeta: datos y funciones puras (sin DOM ni THREE). Se prueban con node (api/tests/test_textos_ui.py).
 //
 // ADAPTADOR ÚNICO de las mecánicas del planeta. El motor (juego/planetas.py) las entrega de dos maneras y aquí se leen las dos:
@@ -240,3 +240,15 @@ export const PERFILES = {
 };
 export function perfilPlaneta(planeta) { return PERFILES[planeta] || PERFILES.Marte; }
 export const ES_GIGANTE_PLANETA = (p) => ["Júpiter", "Saturno", "Urano", "Neptuno"].includes(p);
+
+// R24: colores de la ruta (planificada y recorrida) sobre la paleta de cada planeta. Los planetas de suelo azul o claro (Neptuno, Urano,
+// Saturno, Tierra con sus aguas) se comían el ámbar y el cian de antes: cada trazo lleva ahora un borde de luminosidad opuesta al suelo.
+// Devuelve colores numéricos (0xRRGGBB) y los radios de los trazos.
+const SUELO_CLARO = ["Urano", "Saturno"];          // suelo claro: trazos oscuros con borde blanco
+const SUELO_AZUL = ["Neptuno", "Tierra"];          // suelo azulado de media luminosidad: trazos vivos con borde casi negro
+export function estiloRuta(planeta) {
+  const base = { radioPlan: 0.07, radioReal: 0.08, radioBorde: 0.05 };
+  if (SUELO_CLARO.includes(planeta)) return { ...base, plan: 0x8a1c7c, real: 0x0b2a52, borde: 0xffffff, claro: true };
+  if (SUELO_AZUL.includes(planeta)) return { ...base, plan: 0xffd23f, real: 0xffffff, borde: 0x050a18, claro: false };
+  return { ...base, plan: 0xffc857, real: 0x5fd3ff, borde: 0x0b1020, claro: false };
+}

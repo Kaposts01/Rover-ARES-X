@@ -2,9 +2,9 @@
 // docs/MATRIZ_REQUISITOS_PDF.md) y con cifras EN VIVO de la partida en curso. Solo lee del motor, salvo la acción
 // «Demostrar» de cada paso, que el usuario pulsa a propósito (dar pasos, abrir un laboratorio, lanzar un evento).
 // Todo con textContent (sin innerHTML).
-import { coma as comaFormato } from "./formato.js?v=r15";
-import { textoBateriaDifuso, plural, Vehiculo } from "/static/textos.js?v=r15";
-import { lineasComparacionVivo, lineasLimitaciones, ESCENARIO_DEFENSA_RESPALDO } from "./defensa_datos.js?v=r15";
+import { coma as comaFormato } from "./formato.js?v=r24";
+import { textoBateriaDifuso, plural, Vehiculo } from "/static/textos.js?v=r24";
+import { lineasComparacionVivo, lineasLimitaciones, ESCENARIO_DEFENSA_RESPALDO } from "./defensa_datos.js?v=r24";
 
 const coma = (v, d = 2) => comaFormato(v, d, "-");
 const pct = (v) => (v == null ? "-" : `${coma(v * 100, 1)} %`);

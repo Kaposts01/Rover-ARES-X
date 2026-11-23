@@ -1,9 +1,9 @@
-import { coma as comaFormato } from "./formato.js?v=r15";
-import * as adaptador from "/static/adaptador.js?v=r15";
+import { coma as comaFormato } from "./formato.js?v=r24";
+import * as adaptador from "/static/adaptador.js?v=r24";
 import {
   VARIANTES_POLITICA, nombreVariante, notaVariantes, NOTA_POLITICAS, textoCandidatoAG, lineasExtraCandidatoAG, LAB_AG, textoEvaluacionRNA, textoBateriaDifuso,
-  ETIQUETA_BATERIA_UNIVERSO, nombresMotivos, plural, nombreDifuso, lineasRotulo, tituloEscenario, textoSemillas, pieBarrasPolitica, PIE_BARRAS_SIN_DATOS } from "/static/textos.js?v=r15";
-import { crearEditorDifuso } from "/static/difuso_editor.js?v=r15";
+  ETIQUETA_BATERIA_UNIVERSO, nombresMotivos, plural, nombreDifuso, lineasRotulo, tituloEscenario, textoSemillas, pieBarrasPolitica, PIE_BARRAS_SIN_DATOS } from "/static/textos.js?v=r24";
+import { crearEditorDifuso } from "/static/difuso_editor.js?v=r24";
 // Laboratorios de los modelos: genético, difuso y RNA, más la comparación de políticas.
 // Datos de los endpoints de docs/CONTRATOS_GRAFICOS.md. Este módulo solo dibuja; el motor está en Python.
 

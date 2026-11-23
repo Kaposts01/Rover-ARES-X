@@ -1,8 +1,8 @@
 // Introducción: sistema solar en estilo «sala de control» (holograma) dibujado en el mismo renderer de la partida. Ilustración, no a escala.
 // No toca la partida ni el motor: al elegir un cuerpo solo avisa con alElegir(nombre).
-import { CUERPOS_INTRO, RADIO_SOL_ESCENA, DURACION_VUELO_S, fasesVuelo, pasoVuelo, posicionOrbital, modoIntro } from "./intro_datos.js?v=r15";
+import { CUERPOS_INTRO, RADIO_SOL_ESCENA, DURACION_VUELO_S, fasesVuelo, pasoVuelo, posicionOrbital, modoIntro } from "./intro_datos.js?v=r24";
 import { CIAN_HOLO, materialPlanetaHolo, materialHaloHolo, materialSolHolo, materialOrbitaHolo, geometriaOrbita,
-  materialBarridoHolo, materialEstrellasHolo, geometriaEstrellas, crearReticula } from "./holo_material.js?v=r15";
+  materialBarridoHolo, materialEstrellasHolo, geometriaEstrellas, crearReticula } from "./holo_material.js?v=r24";
 
 const N_ESTRELLAS_CERCA = 900, N_ESTRELLAS_LEJOS = 1800;
 const CON_ANILLOS = new Set(["Saturno", "Urano"]);

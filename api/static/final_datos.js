@@ -1,6 +1,6 @@
 // Pantalla final: puntaje, estrellas y logros. Datos y funciones puras (sin DOM ni THREE). Se prueban con node.
-import { PLANETAS_VIAJE, AVISO_TERRENO } from "./viaje_datos.js?v=r15";
-import { limpiarAviso, nombreMotivo } from "./textos.js?v=r15";
+import { PLANETAS_VIAJE, AVISO_TERRENO } from "./viaje_datos.js?v=r24";
+import { limpiarAviso, nombreMotivo } from "./textos.js?v=r24";
 
 export { PLANETAS_VIAJE, AVISO_TERRENO };
 export const CLAVE_PREF = "ares.final";          // localStorage: casilla «Mostrar la pantalla final» (activa por defecto)

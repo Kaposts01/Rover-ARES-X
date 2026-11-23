@@ -1,6 +1,7 @@
 // Defensa guiada: las cifras en vivo de la comparación de políticas y de las limitaciones (funciones puras, se prueban con node).
 // El número de semillas y el nombre del escenario salen SIEMPRE de la respuesta de GET /comparacion, no se escriben a mano.
-import { nombreVariante, plural, tituloEscenario, textoSemillas } from "./textos.js?v=r15";
+import { coma } from "./formato.js?v=r24";
+import { nombreVariante, plural, tituloEscenario, textoSemillas } from "./textos.js?v=r24";
 
 export const VARIANTES_DEFENSA = ["hibrido", "sin_rna", "sin_difuso", "sin_ag_vecino"];
 export const ESCENARIO_DEFENSA_RESPALDO = "jugable_dificil";   // el primero del selector del laboratorio (la partida actual)
@@ -21,7 +22,7 @@ export function lineasComparacionVivo(datos, rotuloEscenario = "") {
   for (const k of VARIANTES_DEFENSA) {
     const r = exitosDe(datos, k);
     if (!r) continue;
-    const col = r.choques === null ? "" : ` · colisiones por misión: ${String(r.choques.toFixed(2)).replace(".", ",")}`;
+    const col = r.choques === null ? "" : ` · colisiones por misión: ${coma(r.choques, 2)}`;
     lineas.push(`${nombreVariante(k)}: ${r.exitos}/${r.n} ${r.exitos === 1 ? "éxito" : "éxitos"}${col}`);
   }
   return lineas;

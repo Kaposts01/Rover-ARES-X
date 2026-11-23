@@ -1,4 +1,4 @@
-import { coma as comaFormato } from "./formato.js?v=r15";
+import { coma as comaFormato } from "./formato.js?v=r24";
 // Textos y formatos de la interfaz: funciones puras, sin DOM, que se prueban con node (api/tests/test_textos_ui.py).
 // Aquí viven los nombres que ve el jugador; los valores que compara el código («automatico», «persecucion»...) no cambian.
 
@@ -69,6 +69,7 @@ export const NOMBRE_MOTIVO = {
   "D-FALLA-SENSOR": "sensor en falla",
   "D-SIN-ENLACE": "sin enlace con la base",
   "D-META-ALCANZADA": "meta alcanzada",
+  "FALTAN-OBJETIVOS": "faltan sitios por visitar",
   "D-PARTIDA-TERMINADA": "partida terminada",
   "REPLAN-RUTA-VACIA": "la ruta se terminó",
   "REPLAN-SIN-RUTA": "sin ruta válida",

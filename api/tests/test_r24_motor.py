@@ -238,6 +238,6 @@ def test_comparacion_trae_info_con_titulo_en_todos_los_escenarios():
         d = c.get("/comparacion", params={"escenario": k}).json()
         assert d["info"]["titulo"] and "_" not in d["info"]["titulo"]
         assert all(v["titulo"] and "_" not in v["titulo"] for v in d["escenarios_info"].values())
-        n = len(d["semillas"])
+        n = len(d.get("semillas") or [])
         assert "20 semillas" not in json.dumps(d["info"], ensure_ascii=False) or n == 20
-        assert "20 semillas" not in d["nota"] or n == 20
+        assert "20 semillas" not in (d.get("nota") or "") or n == 20

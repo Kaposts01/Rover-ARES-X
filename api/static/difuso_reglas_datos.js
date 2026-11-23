@@ -207,7 +207,7 @@ export function modeloDeFabrica() {
       distancia: { universo: [0, 20], etiquetas: { cerca: [0, 0, 3, 6], media: [4, 10, 16], lejos: [12, 17, 20, 20] } },
       bateria: { universo: [0, 100], etiquetas: { critica: [0, 0, 15, 30], baja: [20, 40, 60], alta: [50, 70, 100, 100] } },
       inclinacion: { universo: [0, 45], etiquetas: { plana: [0, 0, 5, 12], media: [8, 18, 28], fuerte: [24, 32, 45, 45] } },
-      temperatura: { universo: [-80, 80], etiquetas: { fria: [-80, -80, -40, -20], templada: [-40, -5, 30], caliente: [10, 35, 80, 80] } },
+      temperatura: { universo: [-80, 80], etiquetas: { fria: [-80, -80, -40, -20], templada: [-40, -5, 30], caliente: [30, 50, 80, 80] } },
     },
     salida: { universo: [0, 1], etiquetas: { parar: [0, 0, 0.05, 0.15], lenta: [0.1, 0.25, 0.4], moderada: [0.35, 0.5, 0.65], rapida: [0.6, 0.8, 1, 1] } },
     reglas: [

@@ -206,7 +206,7 @@ def test_las_reglas_de_fabrica_coinciden_con_las_del_motor():
 
 @sin_node
 def test_apagar_cambiar_o_pesar_una_regla_cambia_la_salida_y_se_valida():
-    expr = ("(() => { const base = m.modeloDeFabrica(); const e = {distancia: 1, bateria: 90, inclinacion: 2, temperatura: 15};"
+    expr = ("(() => { const base = m.modeloDeFabrica(); const e = {distancia: 1, bateria: 90, inclinacion: 2, temperatura: 45};"
             " const antes = m.inferir(base, e); const mod = m.clonar(base); mod.reglas.find((r) => r.id === 'R1').activa = false;"
             " const sin = m.inferir(mod, e); const mod2 = m.clonar(base); mod2.reglas.find((r) => r.id === 'R1').peso = 0.5; const medio = m.inferir(mod2, e);"
             " return { antes: antes.velocidad, sin: sin.velocidad, medio: medio.velocidad, fuerzaMedia: medio.reglas.find((r) => r.id === 'R1').fuerza, dif: m.diferencias(base, mod), put: m.cuerpoPUT(mod, base) }; })()")

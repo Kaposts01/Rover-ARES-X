@@ -93,11 +93,14 @@ def test_evento_desconocido_devuelve_ok_false():
     assert res["ok"] is False
 
 
-def test_bateria_baja_fija_15():
+def test_bateria_baja_fija_15_por_ciento_de_la_capacidad():
+    # R24: el evaluador vio «fijada en 15,0» y el panel con 4,6 %: el evento fija un % de la capacidad y lo dice igual que el panel
     p = Partida(semilla=11)
     res = p.disparar_evento("bateria_baja")
     assert res["ok"] is True
-    assert p.rover.bateria == 15.0
+    assert p.rover.bateria == pytest.approx(0.15 * p.capacidad_bateria)
+    assert round(100.0 * p.rover.bateria / p.capacidad_bateria, 1) == 15.0
+    assert res["detalle"] == "batería fijada en 15,0 % de la capacidad"
 
 
 def test_falla_sensor_no_lanza_al_avanzar():

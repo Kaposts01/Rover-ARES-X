@@ -41,6 +41,12 @@ TEXTO_MOTIVO = {
     "D-META-ALCANZADA": "se alcanzó la meta",
     "D-PARTIDA-TERMINADA": "la partida ya había terminado",
     "T-SOBRE-TOLERANCIA": "la temperatura interna estaba sobre la tolerancia",
+    "T-ENFRIAR": "se detuvo a enfriar porque la temperatura interna se acercaba a la tolerancia (parasol y radiadores desplegados)",
+    "RECARGA": "recargó la batería en una base",
+    "CAZA-DRON-BFS": "fue a cazar un dron enemigo por el camino más corto",
+    "D-HIELO": "patinó sobre hielo y se deslizó una celda",
+    "D-VIENTO": "una ráfaga de viento lo desvió de su rumbo",
+    "FALTAN-OBJETIVOS": "aún faltaban sitios por visitar y replanificó",
     "REPLAN-RUTA-INCONSISTENTE": "la ruta dejó de ser coherente y se replanificó",
     "V-RODEO-SIN-CANDIDATO": "no había por dónde rodear el obstáculo",
     "V-SEGURIDAD-BARRANCO": "el supervisor vetó el avance por un barranco delante",
@@ -49,9 +55,20 @@ TEXTO_MOTIVO = {
     "V-DISPARO-BATERIA-CRITICA": "el supervisor no dejó disparar por batería crítica",
     "V-DISPARO-MODO-SEGURO": "el supervisor no dejó disparar en modo seguro",
 }
+
+
+def texto_motivo(codigo) -> str:
+    """Texto claro de un código de motivo del motor. Sin traducción conocida, el código se humaniza (minúsculas y sin guiones):
+    nunca se muestra un código interno tal cual (R24)."""
+    base = str(codigo).split(":")[0]
+    t = TEXTO_MOTIVO.get(base) or next((v for k, v in TEXTO_MOTIVO.items() if base.startswith(k)), None)
+    return t or base.lower().replace("-", " ").replace("_", " ")
+
+
 TEXTO_REGLA = {r["id"]: r["motivo"].rstrip(".") for r in REGLAS}
 VERBO_ACCION = {"avanzar": "avanzó", "detener": "se detuvo", "replanificar": "replanificó", "modo_seguro": "entró en modo seguro",
-                "mover": "se movió (manual)", "disparar": "disparó", "fin": "terminó la misión"}
+                "mover": "se movió (manual)", "disparar": "disparó", "fin": "terminó la misión",
+                "enfriar": "se detuvo a enfriar", "recargar": "recargó la batería", "cazar": "cazó un dron"}
 
 
 def _pct(v) -> str:

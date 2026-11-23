@@ -305,7 +305,10 @@ def _estado(sesion: Sesion) -> dict:
         "temperatura_interna": round(p.t_int, 2),    # ARX-83b: T_int en °C (modelo de PLAN_PLANETAS)
         "tolerancia": p.termico.tolerancia,    # ev3-d88 B: la tolerancia del planeta de la partida
         "aborto_termico_activo": termico.ABORTO_TERMICO_ACTIVO,    # O2 de QA: la interfaz aclara si el aborto está apagado
-        "pasos_sobre_tolerancia": p.pasos_sobre_tolerancia,
+        "pasos_sobre_tolerancia": p.pasos_sobre_tolerancia,    # R24: en toda la partida (antes solo la racha de seguidos)
+        "pausas_enfriamiento": int(p.pausas_enfriamiento),     # R24: pasos que el supervisor térmico detuvo al vehículo a enfriar
+        "causa_final": p.causa_final(),                        # R24: {codigo, texto} si la misión terminó sin cumplirse; null si no
+        "cumplida_con_dano": p.cumplida_con_dano(),            # R24: {pasos_sobre_tolerancia, texto} si se cumplió con exceso térmico
         "tolerancia_fria": termico.TOLERANCIA_FRIA,    # R23: límite por frío (planetas fríos; solo informativo)
         # R23: mecánicas del planeta (gravedad, viento, hielo): perfil fijo y estado de la partida
         "planeta_mecanicas": {"perfil": p.parametros_planeta(), "estado": p.mecanicas.estado()},
@@ -1353,6 +1356,12 @@ def crear_app(sesion: Sesion = None) -> FastAPI:
         ultima = filas[-1] if filas else {}
         salida = {"paso": int(m.paso), "hay_paso": u is not None,
                   "supervisor": {"accion": ultima.get("accion"), "motivos": [x for x in str(ultima.get("motivos") or "").split(";") if x]}}
+        # R24: la razón en claro de una parada a recargar o a enfriar (el código de motivo solo, RECARGA o T-ENFRIAR, no explica nada)
+        if ultima.get("accion") == "recargar" and p.motivo_recarga:
+            salida["supervisor"]["detalle"] = p.motivo_recarga["texto"]
+        elif ultima.get("accion") == "enfriar":
+            salida["supervisor"]["detalle"] = (f"Parada de enfriamiento: {p.t_int:.0f} °C internos, la tolerancia es {p.termico.tolerancia:.0f} °C; "
+                                               f"reanuda al bajar de {termico.T_REANUDAR:.0f} °C")
         if u is not None:
             rna = None
             if u["usar_rna"] and u["rasgos"]:
@@ -1642,10 +1651,14 @@ def crear_app(sesion: Sesion = None) -> FastAPI:
             from juego.comparacion import INFO_ESCENARIOS
         except ImportError:
             INFO_ESCENARIOS = {}
+        def info_de(k):
+            """R24: toda respuesta trae `info.titulo` legible (nunca el nombre interno del escenario ni null)."""
+            i = INFO_ESCENARIOS.get(k) or {}
+            return {"titulo": k.replace("_", " ").capitalize(), "historico": False, "descripcion": "", **i}
         datos = {**datos, "escenario": escenario, "escenario_recomendado": "jugable_dificil",   # R23: el que mide la IA en la partida jugable
                  "escenarios_disponibles": list(validos),          # R23b: la partida actual primero; el congelado es histórico
-                 "escenarios_info": {k: INFO_ESCENARIOS[k] for k in validos if k in INFO_ESCENARIOS},
-                 "info": INFO_ESCENARIOS.get(escenario),
+                 "escenarios_info": {k: info_de(k) for k in validos},
+                 "info": info_de(escenario),
                  "variantes": {v: r for v, r in datos["variantes"].items() if v not in no_publicar},
                  "filas": [f for f in datos["filas"] if f["variante"] not in no_publicar]}
         _cache_comparacion[clave] = datos

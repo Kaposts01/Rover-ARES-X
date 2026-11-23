@@ -49,7 +49,7 @@ PASOS_FALLA_SENSOR = 3
 PASOS_SIN_ENLACE = 4                    # pasos que dura un corte de enlace (ev3-d48 A, ARX-30b)
 PROB_ORDEN_PERDIDA = 0.5                # en manual, probabilidad de perder una orden de /mover durante el corte (ev3-d48 A)
 ENLACE_PROB_POR_NIVEL = {1: 0.002, 2: 0.003, 3: 0.004, 4: 0.005, 5: 0.006}   # corte espontáneo por paso (supuesto de simulación)
-BATERIA_BAJA = 15.0
+BATERIA_BAJA = 15.0                     # R24: el evento «batería baja» deja ESTE PORCENTAJE de la capacidad (antes unidades del motor)
 
 # ARX-28c (ev3-d54 A): resbalón por velocidad en pendiente, solo con la bandera fisica_velocidad (escenario exigente).
 # Constantes CONGELADAS por ev3-d69 A: no se ajustan tras ver cifras; la sensibilidad se publica aparte (rejilla 3x2).
@@ -790,6 +790,7 @@ class Partida:
         self.termico = termico.Termico(planeta)
         self._termico_activo = bool(garantia) and self.termico.activo     # planeta sin modelo: inactivo, sin ValueError
         self._en_paso_juego = False                                       # ev3-d88 B: ver _paso_de_juego
+        self.motivo_recarga = None                                        # R24: por qué se paró a recargar la última vez
         self._enfriando = False                                           # R24: en pausa de enfriamiento (supervisor térmico)
         self.pausas_enfriamiento = 0                                      # R24: pasos de pausa de enfriamiento en la partida
         self._entrada_difuso = None                                       # R23: lo último que recibió el difuso en un paso
@@ -1445,6 +1446,22 @@ class Partida:
             self._ultima_estacion = pos
             if self.rover.bateria < self.bateria_max * self.umbral_recarga and self._conviene_recargar():
                 self._recargando = RECARGA_PASOS
+                self._anotar_motivo_recarga()
+
+    def _anotar_motivo_recarga(self) -> None:
+        """R24: por qué se para a recargar (el evaluador vio 3 pasos de recarga con la batería en el 70 % y preguntó si era intencional).
+        Es la regla de reserva de `_conviene_recargar`: la batería no cubre lo que falta de la misión con el margen de desvío. Se anota
+        en `motivo_recarga`, en los avisos y en el panel de la IA (`/ia/paso`, supervisor.detalle)."""
+        capacidad = float(self.capacidad_bateria or 100.0)
+        restante = self._coste_restante()
+        necesario = restante * self.factor_desvio + MARGEN_ENERGIA
+        pct, nec_pct = 100.0 * float(self.rover.bateria) / capacidad, 100.0 * necesario / capacidad
+        fmt = lambda v: f"{v:.0f}"
+        texto = (f"Recarga planificada: quedan {fmt(pct)} % de batería, y lo que falta de la misión (unas {int(round(restante))} celdas, "
+                 f"con el margen de desvío) pide {fmt(nec_pct)} %")
+        self.motivo_recarga = {"paso": int(self.mision.paso), "bateria_pct": round(pct, 1), "necesario_pct": round(nec_pct, 1),
+                               "celdas_restantes": int(round(restante)), "texto": texto}
+        self._avisar(texto)
 
     def _coste_restante(self) -> float:
         """R23: pasos que faltan para terminar la misión desde la posición actual: los sitios pendientes (en el orden del
@@ -2829,8 +2846,61 @@ class Partida:
         return {"ok": True, "detalle": f"falla de sensor: la IA se detiene {PASOS_FALLA_SENSOR} pasos"}
 
     def _evento_bateria_baja(self) -> dict:
-        self.rover.bateria = BATERIA_BAJA
-        return {"ok": True, "detalle": f"batería fijada en {BATERIA_BAJA}"}
+        # R24: el panel muestra la batería en % de la capacidad; antes se fijaban 15 unidades del motor y el panel decía 4,6 %
+        capacidad = float(getattr(self, "capacidad_bateria", 100.0) or 100.0)
+        self.rover.bateria = BATERIA_BAJA / 100.0 * capacidad
+        pct = f"{BATERIA_BAJA:.1f}".replace(".", ",")
+        return {"ok": True, "detalle": f"batería fijada en {pct} % de la capacidad"}
+
+    # ---------- R24: por qué terminó la misión ----------
+    _FRACASOS_CONOCIDOS = (("Faltan drones", "DRONES_PENDIENTES"), ("Sin plan posible", "SIN_PLAN"), ("Misión detenida", "SIN_PLAN"),
+                           ("Batería insuficiente", "BATERIA_INSUFICIENTE"), ("Sin ruta a los sitios", "SIN_RUTA"))
+    _TEXTO_MODO_SEGURO = {"V-SENSOR-NAN": "un sensor falló y el supervisor puso al vehículo en modo seguro",
+                          "V-TEMPERATURA": "la temperatura interna superó la tolerancia el máximo de pasos seguidos",
+                          "V-BATERIA-0": "la batería llegó a cero"}
+
+    def causa_final(self):
+        """R24: `{codigo, texto}` con la causa clara de que la misión no se cumpliera, o None si se cumplió o sigue en curso. El texto
+        sale en español para el usuario (la pantalla final, el informe y la comparación lo muestran tal cual). Códigos: BATERIA_AGOTADA,
+        CAIDA_BARRANCO, MODO_SEGURO, SIN_RUTA, DRONES_PENDIENTES, SIN_PLAN, BATERIA_INSUFICIENTE, FRACASO (sin causa registrada)."""
+        m = self.mision
+        if m.estado not in ESTADOS_TERMINALES or m.estado == "EXITO":
+            return None
+        pos = tuple(int(v) for v in self.rover.posicion)
+        if self.mundo.tipo[pos] == BARRANCO:
+            return {"codigo": "CAIDA_BARRANCO", "texto": f"Cayó a un barranco en fila {pos[0]}, columna {pos[1]}"}
+        if m.estado == "MODO_SEGURO":
+            motivos = next((str(f.get("motivos") or "") for f in reversed(m.log.filas) if f.get("accion") == "modo_seguro"), "")
+            por = next((t for k, t in self._TEXTO_MODO_SEGURO.items() if k in motivos), "el supervisor detectó una condición insegura")
+            return {"codigo": "MODO_SEGURO", "texto": f"Modo seguro en el paso {int(m.paso)}: {por}"}
+        if m.estado == "SIN_RUTA":
+            faltan = [c for c in self.mundo.sitios if tuple(c) not in {tuple(v) for v in m.visitados}]
+            destino = (f"los {len(faltan)} sitios que faltaban" if len(faltan) > 1 else "el sitio que faltaba") if faltan else "el refugio"
+            return {"codigo": "SIN_RUTA", "texto": f"Sin ruta posible hacia {destino} con el mapa conocido (paso {int(m.paso)})"}
+        if self.rover.bateria <= 0:
+            bases = [tuple(int(v) for v in e) for e in self.estaciones] or [tuple(int(v) for v in self.mundo.refugio)]
+            d = min(_cheb(pos, b) for b in bases)
+            if d == 0:
+                lejos = "en una base de recarga" if self.estaciones else "en el refugio"
+            else:
+                lejos = f"a {d} {'celda' if d == 1 else 'celdas'} " + ("de la base más cercana" if self.estaciones else "del refugio")
+            return {"codigo": "BATERIA_AGOTADA", "texto": f"Se agotó la batería en el paso {int(m.paso)}, {lejos}"}
+        for aviso in reversed(self.avisos):
+            for prefijo, codigo in self._FRACASOS_CONOCIDOS:
+                if aviso.startswith(prefijo):
+                    return {"codigo": codigo, "texto": aviso}
+        return {"codigo": "FRACASO", "texto": f"La misión terminó en fracaso en el paso {int(m.paso)} sin una causa registrada"}
+
+    def cumplida_con_dano(self):
+        """R24: aviso para no celebrar sin explicar: misión cumplida, pero con pasos sobre la tolerancia térmica. `{pasos_sobre_tolerancia,
+        texto}` o None. La regla de victoria no cambia: solo se informa (el puntaje ya castiga 20 por paso)."""
+        from juego import puntaje as _puntaje
+        n = int(self.pasos_sobre_tolerancia)
+        if self.mision.estado != "EXITO" or n <= 0:
+            return None
+        return {"pasos_sobre_tolerancia": n,
+                "texto": f"Misión cumplida, pero la temperatura interna estuvo {n} {'paso' if n == 1 else 'pasos'} sobre la tolerancia "
+                         f"de {self.termico.tolerancia:.0f} °C: el equipo se dañó y el puntaje lo descuenta ({int(_puntaje.CASTIGO_PASO_SOBRE_TOLERANCIA * n)} puntos)"}
 
     # ---------- puntaje (R23b: una sola fórmula, en juego/puntaje.py) ----------
     def ciencia_publica(self) -> dict:

@@ -173,6 +173,12 @@ def instalar(app: FastAPI, servidor) -> None:
     def estado_de(l: Lado) -> str:
         return LIMITE if l.limite else l.sesion.partida.estado_visible()
 
+    def causa_de(l: Lado, e: dict):
+        """R24: la causa del fracaso de la ficha; un lado cortado por el tope de pasos dice que no terminó."""
+        if l.limite:
+            return {"codigo": "LIMITE_PASOS", "texto": f"No terminó en {MAX_PASOS_LADO} pasos: la comparación se cortó"}
+        return e["causa_final"]
+
     def ficha(l: Lado, n: int, r: dict) -> dict:
         e = servidor._estado(l.sesion)
         # R23b: «n» cuenta turnos de la API (un disparo ocupa un turno sin avanzar la misión); «paso» es el paso de la misión, el de la
@@ -183,7 +189,9 @@ def instalar(app: FastAPI, servidor) -> None:
                 "ciencia_fraccion": e["ciencia_fraccion"],
                 "sitios_visitados": e["sitios_visitados"], "sitios_totales": e["sitios_totales"],
                 "visitados": [list(map(int, c)) for c in sorted(l.sesion.partida.mision.visitados)],
-                "vetos": e["vetos"], "colisiones": e["colisiones"], "replanes": e["replanes"]}
+                "vetos": e["vetos"], "colisiones": e["colisiones"], "replanes": e["replanes"],
+                "causa_final": causa_de(l, e), "cumplida_con_dano": e["cumplida_con_dano"],
+                "pasos_sobre_tolerancia": e["pasos_sobre_tolerancia"]}
 
     def dar_paso(l: Lado) -> None:
         if l.terminado:
@@ -340,11 +348,12 @@ def instalar(app: FastAPI, servidor) -> None:
 
     @app.get("/records")
     def listar(planeta: str = None, nivel: str = None, tamano: str = None, semilla: str = None, vehiculo: str = None,
-               origen: str = None, resultado: str = None):
+               origen: str = None, resultado: str = None, incluir_anteriores: str = None):
         if origen not in (None, "") and origen not in records.ORIGENES:
             raise ErrorApi(400, f"origen inválido: usa {', '.join(records.ORIGENES)}")
         return records.consultar({"planeta": planeta, "nivel": nivel, "tamano": tamano, "semilla": semilla,
-                                  "vehiculo": vehiculo, "origen": origen, "resultado": resultado})
+                                  "vehiculo": vehiculo, "origen": origen, "resultado": resultado},
+                                 incluir_anteriores=str(incluir_anteriores or "").lower() in ("1", "true", "si", "sí"))
 
     @app.delete("/records")
     def borrar_records():

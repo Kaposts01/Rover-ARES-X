@@ -21,10 +21,9 @@ NOMBRE_RESULTADO = {"EXITO": "Éxito", "FRACASO": "Fracaso", "MODO_SEGURO": "Mod
 
 
 def _motivo(codigo: str) -> str:
-    """Descripción en lenguaje claro de un código de motivo del motor; si no la hay, el texto tal cual."""
-    from api.narrador import TEXTO_MOTIVO
-    base = str(codigo).split(":")[0]
-    return TEXTO_MOTIVO.get(base) or next((v for k, v in TEXTO_MOTIVO.items() if base.startswith(k)), None) or str(codigo)
+    """Descripción en lenguaje claro de un código de motivo del motor; sin traducción, el código humanizado (nunca el código tal cual)."""
+    from api.narrador import texto_motivo
+    return texto_motivo(codigo)
 
 
 def _motivos(texto) -> str:
@@ -114,6 +113,10 @@ def construir_html(datos: dict) -> str:
         ("Semilla y nivel", f"{est.get('semilla', '-')} · nivel {est.get('nivel', '-')}"),
         ("Modo de control", NOMBRE_MODO.get(est.get("modo"), est.get("modo", "-"))),
         ("Resultado", NOMBRE_RESULTADO.get(est.get("estado"), est.get("estado", "-"))),
+        ("Causa del fracaso", (est.get("causa_final") or {}).get("texto") or ("-" if est.get("estado") == "EXITO" else "Sin causa registrada")),
+        ("Aviso de la misión cumplida", (est.get("cumplida_con_dano") or {}).get("texto") or "-"),
+        ("Pasos sobre la tolerancia térmica · pausas de enfriamiento",
+         f"{est.get('pasos_sobre_tolerancia', 0)} · {est.get('pausas_enfriamiento', 0)}"),
         ("Pasos de la misión", est.get("paso", "-")),
         ("Batería final (de la capacidad)", f"{_num(est.get('bateria_pct', est.get('bateria')), 1)} %"),
         ("Pilas recogidas · recargas en base", f"{est.get('pilas_recogidas', 0)} · {est.get('recargas', 0)}"),

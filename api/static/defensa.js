@@ -2,8 +2,9 @@
 // docs/MATRIZ_REQUISITOS_PDF.md) y con cifras EN VIVO de la partida en curso. Solo lee del motor, salvo la acción
 // «Demostrar» de cada paso, que el usuario pulsa a propósito (dar pasos, abrir un laboratorio, lanzar un evento).
 // Todo con textContent (sin innerHTML).
-import { coma as comaFormato } from "./formato.js?v=r15";
-import { textoBateriaDifuso, nombreVariante, plural, Vehiculo } from "/static/textos.js?v=r15";
+import { coma as comaFormato } from "./formato.js?v=r24";
+import { textoBateriaDifuso, plural, Vehiculo } from "/static/textos.js?v=r24";
+import { lineasComparacionVivo, lineasLimitaciones, ESCENARIO_DEFENSA_RESPALDO } from "./defensa_datos.js?v=r24";
 
 const coma = (v, d = 2) => comaFormato(v, d, "-");
 const pct = (v) => (v == null ? "-" : `${coma(v * 100, 1)} %`);
@@ -12,13 +13,14 @@ function el(tag, clase, texto) { const e = document.createElement(tag); if (clas
 
 let evaluacionRNA = null, comparacion = null;   // en caché durante la sesión (la evaluación tarda ~2 s la primera vez)
 
-function resumenComparacion(d) {
-  const por = {};
-  for (const f of (d && d.filas) || []) {
-    const v = (por[f.variante] = por[f.variante] || { exito: 0, n: 0, choques: 0 });
-    v.n += 1; v.exito += f.estado === "EXITO" || f.exito === true ? 1 : 0; v.choques += Number(f.colisiones || 0);
-  }
-  return por;
+// R24: el mismo escenario que el laboratorio muestra por defecto (la primera opción de «Políticas»), para que las cifras coincidan
+function escenarioDelLaboratorio() {
+  const op = document.querySelector("#pol-escenario option");
+  return { id: (op && op.value) || ESCENARIO_DEFENSA_RESPALDO, rotulo: op ? op.textContent.trim() : "" };
+}
+async function comparacionDelLaboratorio() {
+  if (!comparacion) { const esc = escenarioDelLaboratorio(); const datos = await obtener(`/comparacion?escenario=${encodeURIComponent(esc.id)}`); if (datos) comparacion = { datos, rotulo: esc.rotulo }; }
+  return comparacion;
 }
 
 // Qué pide cada criterio de la consigna, en claro (la ficha muestra el código junto a esta descripción)
@@ -88,11 +90,8 @@ function pasos() {
       vivo: async () => { const e = await obtener("/estado"); return e && !e.sin_partida ? [`Avisos recientes: ${(e.avisos || []).slice(-2).join(" · ") || "ninguno"}`] : []; },
       demo: { rotulo: "Lanzar un meteorito y dar un paso", accion: async (a) => { await a.evento("meteorito"); await a.paso(); } } },
     { titulo: "Experimento: ¿aporta cada técnica?", criterios: ["RF-14", "RF-15", "CA-08"],
-      texto: "Se compara el híbrido con variantes que apagan una técnica, con las mismas 20 semillas. En el escenario exigente (sensores ruidosos) el resultado se publica tal como sale, incluido cuando una técnica no mejora el éxito.",
-      vivo: async () => {
-        if (!comparacion) comparacion = resumenComparacion(await obtener("/comparacion?escenario=exigente"));
-        return ["hibrido", "sin_rna", "sin_difuso", "sin_ag_vecino"].filter((k) => comparacion[k]).map((k) => `${nombreVariante(k)}: ${comparacion[k].exito}/${comparacion[k].n} ${comparacion[k].exito === 1 ? "éxito" : "éxitos"}, ${plural(comparacion[k].choques, "choque", "choques")}`);
-      },
+      texto: "Se compara el híbrido con variantes que apagan una técnica, con las mismas semillas para todas. El resultado se publica tal como sale, incluido cuando una técnica no mejora el éxito. Abajo se ve qué escenario se usó y cuántas semillas trae.",
+      vivo: async () => { const c = await comparacionDelLaboratorio(); return lineasComparacionVivo(c && c.datos, c && c.rotulo); },
       demo: { rotulo: "Abrir la comparación de políticas", accion: (a) => a.abrirLab("politicas") } },
     { titulo: "Trazabilidad", criterios: ["RF-08", "RF-12"],
       texto: "Cada paso queda en la bitácora con señales, probabilidades, grados difusos, velocidad, fitness, ruta, acción y motivo. Se exporta a CSV y el reporte de la misión lo resume con gráficos y la narración paso a paso.",
@@ -100,7 +99,7 @@ function pasos() {
       demo: { rotulo: "Abrir el reporte de la misión", accion: (a) => a.reporte() } },
     { titulo: "Limitaciones y cierre", criterios: ["Honestidad"],
       texto: "Con sensores muy ruidosos la RNA calibrada casi no puede distinguir un barranco en una sola observación, así que influye poco en ese escenario; las decisiones las sostienen la fusión de lecturas y el supervisor. Queda un caso conocido de batería con meteoritos en nivel 3. Todo es simulación con supuestos propios.",
-      vivo: async () => [] },
+      vivo: async () => { const [e, c] = [await obtener("/estado"), await comparacionDelLaboratorio()]; return lineasLimitaciones(e, c && c.datos, c && c.rotulo); } },
   ];
 }
 

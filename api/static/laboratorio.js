@@ -1,9 +1,9 @@
-import { coma as comaFormato } from "./formato.js?v=r15";
-import * as adaptador from "/static/adaptador.js?v=r15";
+import { coma as comaFormato } from "./formato.js?v=r24";
+import * as adaptador from "/static/adaptador.js?v=r24";
 import {
   VARIANTES_POLITICA, nombreVariante, notaVariantes, NOTA_POLITICAS, textoCandidatoAG, lineasExtraCandidatoAG, LAB_AG, textoEvaluacionRNA, textoBateriaDifuso,
-  ETIQUETA_BATERIA_UNIVERSO, nombresMotivos, plural, nombreDifuso, lineasRotulo } from "/static/textos.js?v=r15";
-import { crearEditorDifuso } from "/static/difuso_editor.js?v=r15";
+  ETIQUETA_BATERIA_UNIVERSO, nombresMotivos, plural, nombreDifuso, lineasRotulo, tituloEscenario, textoSemillas, pieBarrasPolitica, PIE_BARRAS_SIN_DATOS } from "/static/textos.js?v=r24";
+import { crearEditorDifuso } from "/static/difuso_editor.js?v=r24";
 // Laboratorios de los modelos: genético, difuso y RNA, más la comparación de políticas.
 // Datos de los endpoints de docs/CONTRATOS_GRAFICOS.md. Este módulo solo dibuja; el motor está en Python.
 
@@ -701,7 +701,8 @@ export function iniciarLaboratorios(dependencias) {
   });
   $("cerrar-laboratorio").addEventListener("click", () => $("laboratorio").classList.add("oculto"));
   document.addEventListener("keydown", (ev) => {
-    if (ev.key === "Escape" && !$("laboratorio").classList.contains("oculto")) $("laboratorio").classList.add("oculto");
+    // R24: cerrar el laboratorio gasta el Esc; sin stopPropagation, el manejador de la partida lo recibía después y abría la pausa
+    if (ev.key === "Escape" && !$("laboratorio").classList.contains("oculto")) { $("laboratorio").classList.add("oculto"); ev.stopPropagation(); }
   });
   for (const b of document.querySelectorAll(".lab-tab")) b.addEventListener("click", () => { mostrarSeccion(b.dataset.lab); setTimeout(seguirPasoLaboratorio, 50); });
 
@@ -797,22 +798,26 @@ let polBarras = [];   // geometría de las barras para el cursor
 // siempre se envía el parámetro: desde la ronda 23b el servidor responde por defecto con el jugable, no con el congelado.
 async function cargarPoliticas() {
   const escenario = $("pol-escenario").value;
-  $("pol-estado").textContent = `Consultando la comparación (escenario ${escenario})…`;
+  const opcion = $("pol-escenario").selectedOptions[0];
+  const rotulo = opcion ? opcion.textContent.trim() : "";   // el texto del selector, no el identificador interno
+  $("pol-estado").textContent = `Consultando la comparación (${rotulo || "escenario elegido"})…`;
+  $("pol-pie-barras").textContent = PIE_BARRAS_SIN_DATOS;
   const datos = await deps.llamar("GET", `/comparacion?escenario=${encodeURIComponent(escenario)}`);
   if (!datos || !datos.variantes) {
     $("pol-estado").textContent = datos && (datos.motivo || datos.aviso)
-      ? `Sin datos del escenario ${escenario}: ${datos.motivo || datos.aviso}`
+      ? `Sin datos del escenario «${rotulo || "elegido"}»: ${datos.motivo || datos.aviso}`
       : "La comparación no respondió con el contrato esperado.";
     return;
   }
   polDatos = datos;
   const servido = datos.escenario || "congelado";
   const info = (datos.escenarios_info || {})[servido] || datos.info || null;
-  let estado = `${info && info.titulo ? info.titulo : `escenario ${servido}`} · ${datos.semillas.length} semillas por variante${info && info.descripcion ? ` · ${info.descripcion}` : ""}`;
+  let estado = `${tituloEscenario(datos, rotulo)} · ${textoSemillas(datos)}${info && info.descripcion ? ` · ${info.descripcion}` : ""}`;
   if (escenario !== "congelado" && !datos.escenario) {
-    estado += " · AVISO: el servidor no distingue escenarios; estas cifras son las del congelado";
+    estado += " · AVISO: el servidor no distingue escenarios; estas cifras son las del histórico";
   }
   $("pol-estado").textContent = estado;
+  $("pol-pie-barras").textContent = pieBarrasPolitica(datos);
   // el texto de la nota viene del archivo de resultados y trae nombres internos: se muestra una explicación propia
   $("pol-nota").textContent = `${NOTA_POLITICAS} ${notaVariantes(datos.variantes)}`;
   pintarPoliticas();

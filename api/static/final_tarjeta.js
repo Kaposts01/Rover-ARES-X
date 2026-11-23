@@ -1,12 +1,12 @@
 // Pantalla final: capa DOM (estrellas, puntaje, estadísticas, logros, momentos y botones). Todo con textContent.
-import { porcentaje } from "./formato.js?v=r15";
+import { porcentaje } from "./formato.js?v=r24";
 import {
   ROTULO_PUNTAJE, NOTA_PUNTAJE, ROTULO_FICCION, NOTA_DISTANCIA, NOTA_BARRANCOS, NOTA_VIOLACIONES, AVISO_TERRENO,
   DURACION_CUENTA_MS, DURACION_CONFETI_MS, TECLAS_QUE_PASAN, MAX_MOMENTOS,
   tituloFinal, puntajeFinal, desglosePuntaje, detalleEstrellas, lineaTermino, formatoDato, confetiPermitido,
-} from "./final_datos.js?v=r15";
-import { icono, insignia, estrella } from "./final_iconos.js?v=r15";
-import { Vehiculo, nombreEstado, AYUDA_SITIOS_Y_CIENCIA, textoSitios, textoCiencia } from "./textos.js?v=r15";
+} from "./final_datos.js?v=r24";
+import { icono, insignia, estrella } from "./final_iconos.js?v=r24";
+import { Vehiculo, nombreEstado, AYUDA_SITIOS_Y_CIENCIA, textoSitios, textoCiencia } from "./textos.js?v=r24";
 
 const reducidoAhora = () => !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 
@@ -33,7 +33,9 @@ export function crearFinal({ contenedor, alContinuar = null, alCerrar = null, al
   const titulos = el("div");
   const titulo = el("h2", "fn-titulo"); titulo.id = "fn-titulo";
   const subtitulo = el("p", "fn-subtitulo");
-  titulos.append(el("div", "fn-kicker", "ARES-X · informe de misión"), titulo, subtitulo);
+  const avisoDanoEl = el("p", "fn-aviso-dano oculto"); avisoDanoEl.setAttribute("role", "status");   // R24: éxito con daño térmico
+  const causaEl = el("p", "fn-causa oculto");                                                          // R24: por qué terminó mal
+  titulos.append(el("div", "fn-kicker", "ARES-X · informe de misión"), titulo, avisoDanoEl, subtitulo, causaEl);
   cabecera.append(titulos);
 
   const estrellasEl = el("div", "fn-estrellas"); estrellasEl.setAttribute("role", "img");
@@ -184,7 +186,9 @@ export function crearFinal({ contenedor, alContinuar = null, alCerrar = null, al
     try { if (!foco) foco = document.activeElement; } catch (e) { foco = null; }
     const reducido = reducidoAhora();
     pararAnimaciones();
-    titulo.textContent = tituloFinal(r.codigo);
+    titulo.textContent = tituloFinal(r.codigo, !!r.aviso_dano);
+    avisoDanoEl.textContent = r.aviso_dano || ""; avisoDanoEl.classList.toggle("oculto", !r.aviso_dano);
+    causaEl.textContent = r.causa ? `Causa: ${r.causa}` : ""; causaEl.classList.toggle("oculto", !r.causa || r.codigo === "EXITO");
     subtitulo.textContent = [r.planeta || "—", r.modo ? Vehiculo(r.modo) : "—", nombreEstado(r.motivo_final || r.codigo || "—")].join(" · ");
     const { n, texto: textoEstrellas } = detalleEstrellas(r);
     pintarEstrellas(n);

@@ -1,33 +1,36 @@
 // ARES-X · escena 3D del rover (ARX-04, ARX-05 y ARX-20: diseño realista). El motor está en Python; aquí solo se dibuja y se envían acciones.
 import * as THREE from "three";
 import { OrbitControls } from "/static/vendor/OrbitControls.js";
-import { iniciarLaboratorios, seguirPasoLaboratorio, reiniciarLaboratorios, abrirEdicionDifuso } from "/static/laboratorio.js?v=r15";
-import { coma, porcentaje, fraccionAPorcentaje, grados } from "/static/formato.js?v=r15";
-import * as efectos from "/static/efectos.js?v=r15";
-import * as adaptador from "/static/adaptador.js?v=r15";
-import { aplicarMoviles, reiniciarEventos } from "/static/moviles.js?v=r15";
-import { crearEvolucion } from "/static/evolucion3d.js?v=r15";
-import { crearEvolucionUI } from "/static/evolucion_ui.js?v=r15";
-import { adaptarEvolucion, desdeLaboratorio } from "/static/ag_evolucion_datos.js?v=r15";
-import { tieneObservada, colorCelda, MODOS, AVISO_SIN_OBSERVACION } from "/static/incertidumbre_datos.js?v=r15";
-import { crearHolograma } from "/static/holo3d.js?v=r15";
-import { adaptarHolo, ROTULO_HOLO } from "/static/holo_datos.js?v=r15";
-import { crearPanelIA } from "/static/panel_ia.js?v=r15";
-import { crearSonido } from "/static/sonido.js?v=r15";
-import { crearDefensa } from "/static/defensa.js?v=r15";
+import { iniciarLaboratorios, seguirPasoLaboratorio, reiniciarLaboratorios, abrirEdicionDifuso } from "/static/laboratorio.js?v=r24";
+import { coma, porcentaje, fraccionAPorcentaje, grados } from "/static/formato.js?v=r24";
+import * as efectos from "/static/efectos.js?v=r24";
+import * as adaptador from "/static/adaptador.js?v=r24";
+import { aplicarMoviles, reiniciarEventos } from "/static/moviles.js?v=r24";
+import { crearEvolucion } from "/static/evolucion3d.js?v=r24";
+import { crearEvolucionUI } from "/static/evolucion_ui.js?v=r24";
+import { adaptarEvolucion, desdeLaboratorio, serieConvergencia } from "/static/ag_evolucion_datos.js?v=r24";
+import { tieneObservada, colorCelda, MODOS, AVISO_SIN_OBSERVACION } from "/static/incertidumbre_datos.js?v=r24";
+import { crearHolograma } from "/static/holo3d.js?v=r24";
+import { adaptarHolo, ROTULO_HOLO } from "/static/holo_datos.js?v=r24";
+import { crearPanelIA } from "/static/panel_ia.js?v=r24";
+import { crearSonido } from "/static/sonido.js?v=r24";
+import { crearDefensa } from "/static/defensa.js?v=r24";
 import {
   EVO, reglasActivadas, vehiculoDe, Vehiculo, nombreModo, nombreTecnica, nombreEstado, nombreEstadoDron, nombresMotivos, nombreMotivo, limpiarAviso,
-  textoBateriaDifuso, resumenMeta, ayudaPuntaje, AYUDA_SITIOS_Y_CIENCIA, elVehiculo, plural, MARCA_EVENTO, celdasDeEvento, avisoEvento, ubicacionEvento,
-} from "/static/textos.js?v=r15";
-import { crearMarcasEvento } from "/static/marcas_evento.js?v=r15";
-import { crearRecords } from "/static/records.js?v=r15";
-import { textoNuevoRecord } from "/static/records_datos.js?v=r15";
-import { crearComparar } from "/static/comparar.js?v=r15";
-import { crearTutorial } from "/static/tutorial.js?v=r15";
-import { TEXTO_CAMBIO_MODO } from "/static/tutorial_datos.js?v=r15";
-import { condicionesPlaneta, filasCondiciones, deltaPaso, perfilPlaneta, textoQueCambia } from "/static/planeta_datos.js?v=r15";
-import { crearAmbientePlaneta, crearObstaculoGigante } from "/static/planeta_escena.js?v=r15";
-import { generadorAleatorio, texturaParaPlaneta, normalParaPlaneta, obtenerTexturaSolar, texturaSombraRadial, obtenerTexturaCarbono } from "/static/texturas.js?v=r15";
+  textoBateriaDifuso, resumenMeta, ayudaPuntaje, AYUDA_SITIOS_Y_CIENCIA, elVehiculo, alVehiculo, plural, MARCA_EVENTO, celdasDeEvento, avisoEvento, ubicacionEvento, textoSinRecomendacion, TEXTO_REINTENTAR,
+} from "/static/textos.js?v=r24";
+import { crearMarcasEvento } from "/static/marcas_evento.js?v=r24";
+import { valorSelectorCamara, debeVolverASeguir, hayQueOfrecerSeguir, VISTAS_ORBITA } from "/static/camara_datos.js?v=r24";
+import { causaFinal, avisoDano } from "/static/final_datos.js?v=r24";
+import { crearRecords } from "/static/records.js?v=r24";
+import { textoNuevoRecord } from "/static/records_datos.js?v=r24";
+import { esCampoDeTexto, atajoDeJuegoPermitido } from "/static/entrada_datos.js?v=r24";
+import { crearComparar } from "/static/comparar.js?v=r24";
+import { crearTutorial } from "/static/tutorial.js?v=r24";
+import { TEXTO_CAMBIO_MODO } from "/static/tutorial_datos.js?v=r24";
+import { condicionesPlaneta, filasCondiciones, deltaPaso, perfilPlaneta, textoQueCambia, estiloRuta } from "/static/planeta_datos.js?v=r24";
+import { crearAmbientePlaneta, crearObstaculoGigante } from "/static/planeta_escena.js?v=r24";
+import { generadorAleatorio, texturaParaPlaneta, normalParaPlaneta, obtenerTexturaSolar, texturaSombraRadial, obtenerTexturaCarbono } from "/static/texturas.js?v=r24";
 
 const TIPO_OBSTACULO = 1;
 const TIPO_BARRANCO = 2;
@@ -72,18 +75,22 @@ function dibujarSeguro(nombre, fn) {
 }
 
 // Pedido al motor. Un 500 (error interno) abre el aviso con tres salidas, en vez de dejar la partida congelada.
+let ultimoFallo = null;   // R24: cómo falló la última petición: {tipo:"red"|"http", status, motivo}; null si salió bien
 async function llamar(metodo, ruta, cuerpo) {
+  ultimoFallo = null;
   const opciones = { method: metodo, headers: { "Content-Type": "application/json" } };
   if (cuerpo !== undefined) opciones.body = JSON.stringify(cuerpo);
   let respuesta;
   try {
     respuesta = await fetch(ruta, opciones);
   } catch (err) {
+    ultimoFallo = { tipo: "red", status: 0, motivo: "" };
     avisar("No hay conexión con el motor. Revisa que la API esté levantada.");
     return null;
   }
   const datos = await respuesta.json().catch(() => ({ motivo: "respuesta no válida" }));
   if (!respuesta.ok) {
+    ultimoFallo = { tipo: "http", status: respuesta.status, motivo: datos.motivo || "" };
     avisar(datos.motivo || `error ${respuesta.status}`);
     if (respuesta.status === 500) ofrecerErrorMotor(datos.motivo || "error interno", () => llamar(metodo, ruta, cuerpo));
     return null;
@@ -161,7 +168,13 @@ controles.minPolarAngle = 0.2;                 // no se pasa por encima del ceni
 controles.maxPolarAngle = Math.PI / 2 - 0.05;  // la cámara no baja bajo el horizonte del suelo
 controles.screenSpacePanning = false;          // el desplazamiento sigue el suelo, no la pantalla
 controles.zoomSpeed = 0.35;
-controles.addEventListener("start", () => { camaraSiguiendo = false; });   // mover la cámara a mano deja de seguir                    // ARX-23: zoom más fino; el OrbitControls escala con la distancia
+// R24: mover la cámara a mano deja de seguir, pero ya no para siempre: se avisa con un botón y se vuelve a seguir sola (ver animar)
+let interaccionCamara = { activa: false, desde: performance.now() };
+controles.addEventListener("start", () => {
+  camaraSiguiendo = false; interaccionCamara = { activa: true, desde: performance.now() };
+  if (vistaOrbita !== "todo") { vistaOrbita = null; rotularSelectorCamara(); }   // ya no es el encuadre de «Mapa»; «Todo» se queda como vista fija
+});
+controles.addEventListener("end", () => { interaccionCamara = { activa: false, desde: performance.now() }; });
 const MARGEN_OBJETIVO = 4;                     // el objetivo de la cámara no sale del mapa más de esto
 let limitesMapa = null;
 let camaraSiguiendo = true;                    // ARX-62: la cámara sigue al rover salvo que el usuario la mueva                        // se fija al construir el mapa
@@ -283,8 +296,17 @@ const materiales = {
   buje: new THREE.MeshBasicMaterial({ color: 0xff9a3c, toneMapped: false }),
   acentoOscuro: new THREE.MeshStandardMaterial({ color: 0x3b5f8a, roughness: 0.4, metalness: 0.4 }),
 };
-const materialRutaPlan = new THREE.MeshBasicMaterial({ color: 0xffc857, toneMapped: false, transparent: true, opacity: 0.9 });
+const materialRutaPlan = new THREE.MeshBasicMaterial({ color: 0xffc857, toneMapped: false });
 const materialRutaReal = new THREE.MeshBasicMaterial({ color: 0x5fd3ff, toneMapped: false });
+const materialRutaBorde = new THREE.MeshBasicMaterial({ color: 0x0b1020, toneMapped: false, depthWrite: false });   // sin escribir profundidad: el trazo de color va encima del borde
+// R24: los colores de la ruta salen del planeta (estiloRuta): contraste con su suelo, con un borde de luminosidad opuesta
+let ultimaRuta = null, _rutaGruesa = false;   // en la vista «Todo» la cámara está lejos: la ruta se dibuja más gruesa para que se distinga
+function estiloRutaActual() {
+  const e = estiloRuta(planetaActivo);
+  if (_rutaGruesa) { e.radioPlan *= 3; e.radioReal *= 3; e.radioBorde *= 2.5; }
+  materialRutaPlan.color.setHex(e.plan); materialRutaReal.color.setHex(e.real); materialRutaBorde.color.setHex(e.borde);
+  return e;
+}
 let recorridoRover = [];   // celdas visitadas en la partida actual
 // Color del dron según su estado de la máquina de estados (ARX-06)
 const COLOR_DRON = { patrulla: 0x40c060, alerta: 0xf0d040, persecucion: 0xf08030, ataque: 0xe03030 };
@@ -458,7 +480,7 @@ async function obtenerEvolucion() {
   if (r.ok) return adaptarEvolucion(r.cuerpo, { fuente: "motor" });
   if (r.cuerpo && r.cuerpo.hay_plan === false) return adaptarEvolucion({ hay_plan: false });
   if (new URLSearchParams(location.search).has("demo")) {   // ?demo: simulacro con ventanas y recargas, mientras el motor no publique el endpoint
-    const { simularEvolucion } = await import("/static/ag_evolucion_simulacro.js?v=r15");
+    const { simularEvolucion } = await import("/static/ag_evolucion_simulacro.js?v=r24");
     return adaptarEvolucion(simularEvolucion(contextoEvolucion(), { autonomia: 16 }), { fuente: "motor" });
   }
   const ag = await pedirSinAviso("/ag");   // respaldo: el laboratorio genético
@@ -1490,15 +1512,17 @@ function efectoDisparo(rumbo, impacto, destino = null) {
 }
 
 // Ruta planificada por el AG: línea punteada en ámbar sobre el suelo
-const geomTramo = new THREE.CylinderGeometry(0.035, 0.035, 1, 8);
+const geomTramo = new THREE.CylinderGeometry(1, 1, 1, 8);   // radio 1: se escala en x y z con el radio del estilo
 function puntoRuta(f, c) {
   return new THREE.Vector3(c + 0.5, alturaTerreno(c + 0.5, f + 0.5) + 0.09, f + 0.5);
 }
 function dibujarRuta(ruta) {
   grupoRuta.clear();
+  ultimaRuta = ruta;
   if (!ruta || ruta.length < 2) return;
+  const estilo = estiloRutaActual();
   const puntos = ruta.map(([f, c]) => puntoRuta(f, c));
-  const raya = 0.16;   // largo de cada raya; el hueco es igual
+  const raya = _rutaGruesa ? 0.45 : 0.16;   // largo de cada raya; el hueco es igual
   for (let i = 1; i < puntos.length; i++) {
     const a = puntos[i - 1];
     const b = puntos[i];
@@ -1508,11 +1532,16 @@ function dibujarRuta(ruta) {
     for (let t = 0; t < largo; t += 2 * raya) {
       const len = Math.min(raya, largo - t);
       if (len < 0.02) break;
-      const m = new THREE.Mesh(geomTramo, materialRutaPlan);
-      m.scale.set(1, len, 1);
-      m.position.copy(a).addScaledVector(dir, t + len / 2);
-      m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
-      grupoRuta.add(m);
+      const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+      const centro = new THREE.Vector3().copy(a).addScaledVector(dir, t + len / 2);
+      for (const [material, radio, alto] of [[materialRutaBorde, estilo.radioPlan + estilo.radioBorde, len + 0.03], [materialRutaPlan, estilo.radioPlan, len]]) {
+        const m = new THREE.Mesh(geomTramo, material);
+        m.scale.set(radio, alto, radio);
+        m.position.copy(centro);
+        m.quaternion.copy(q);
+        m.renderOrder = material === materialRutaBorde ? 1 : 2;
+        grupoRuta.add(m);
+      }
     }
   }
 }
@@ -1530,7 +1559,12 @@ function dibujarRecorrido() {
   const puntos = recorridoRover.map(([f, c]) => puntoRuta(f, c));
   const camino = new THREE.CurvePath();
   for (let i = 1; i < puntos.length; i++) camino.add(new THREE.LineCurve3(puntos[i - 1], puntos[i]));
-  grupoRecorrido.add(new THREE.Mesh(new THREE.TubeGeometry(camino, puntos.length * 8, 0.04, 8, false), materialRutaReal));
+  const estilo = estiloRutaActual();
+  const borde = new THREE.Mesh(new THREE.TubeGeometry(camino, puntos.length * 8, estilo.radioReal + estilo.radioBorde, 8, false), materialRutaBorde);
+  borde.renderOrder = 1;
+  const trazo = new THREE.Mesh(new THREE.TubeGeometry(camino, puntos.length * 8, estilo.radioReal, 8, false), materialRutaReal);
+  trazo.renderOrder = 2;
+  grupoRecorrido.add(borde, trazo);
 }
 
 // ---------- HUD y paneles ----------
@@ -1625,7 +1659,14 @@ async function consultarRecomendacion() {
   const datos = await deps_recomendacion();
   if (epoca !== recomendacionEpoca) return;   // el rover ya se movió: esta respuesta es de otra celda
   if (!datos || !datos.propuestas) {
-    lista.appendChild(Object.assign(document.createElement("li"), { textContent: "Sin recomendación (revisa que haya partida y modo manual)." }));
+    const fallo = ultimoFallo;
+    const li = Object.assign(document.createElement("li"), { textContent: textoSinRecomendacion(fallo) });
+    if (fallo && fallo.tipo === "red") {
+      const b = Object.assign(document.createElement("button"), { type: "button", className: "secundario", textContent: TEXTO_REINTENTAR });
+      b.addEventListener("click", consultarRecomendacion);
+      li.append(" ", b);
+    }
+    lista.appendChild(li);
     return;
   }
   if (Array.isArray(datos.posicion)) lista.appendChild(Object.assign(document.createElement("li"), { textContent: `Para la celda (${datos.posicion.join(", ")})` }));
@@ -1667,8 +1708,8 @@ function pintarHud(e) {
   if (botonRover) { botonRover.textContent = enSonda ? "Sonda" : "Rover"; botonRover.title = `Centrar en ${elVehiculo(enSonda ? "sonda" : "rover")}`; }
   // textos fijos del HTML que nombran al vehículo: siguen al modo (rover o sonda)
   const vh = enSonda ? "sonda" : "rover";
-  const rnaRest = document.getElementById("rna-restablecer"); if (rnaRest) rnaRest.textContent = `Celda frente a ${elVehiculo(vh)}`;
-  const pausaCam = document.getElementById("pausa-camara-texto"); if (pausaCam) pausaCam.textContent = `La cámara sigue a ${elVehiculo(vh)}`;
+  const rnaRest = document.getElementById("rna-restablecer"); if (rnaRest) rnaRest.textContent = `Celda frente ${alVehiculo(vh)}`;
+  const pausaCam = document.getElementById("pausa-camara-texto"); if (pausaCam) pausaCam.textContent = `La cámara sigue ${alVehiculo(vh)}`;
   if (enSonda) {
     document.getElementById("sonda-planeta").textContent = planetaActivo;
     document.getElementById("sonda-temp").textContent = `${grados(e.temperatura_interna)} (tolerancia ${grados(e.tolerancia)})`;
@@ -2051,7 +2092,7 @@ function valoresClave(f) {
   if (f.velocidad != null) partes.push(`v ${coma(f.velocidad, 3)}`);
   if (f.fitness != null) partes.push(`fitness ${coma(f.fitness, 2)}`);
   if (f.ruta_largo) partes.push(`ruta ${f.ruta_largo}`);
-  if (f.evento) partes.push(`evento ${f.evento}`);
+  if (f.evento) partes.push(`evento ${(MARCA_EVENTO[f.evento] || {}).rotulo || String(f.evento).replace(/_/g, " ")}`);
   if (f.intervencion) partes.push(`intervención ${f.intervencion}`);
   return partes.join(" · ");
 }
@@ -2387,7 +2428,7 @@ async function abrirVuelo(destino, { alOmitir = null } = {}) {
   try {
     // Carga perezosa: si un módulo del vuelo no carga, la partida sigue igual (con import estático rompería toda la app)
     const [datosV, { crearViaje }, { crearTarjetaViaje }] = await Promise.all([
-      import("/static/viaje_datos.js?v=r15"), import("/static/viaje3d.js?v=r15"), import("/static/viaje_tarjeta.js?v=r15")]);
+      import("/static/viaje_datos.js?v=r24"), import("/static/viaje3d.js?v=r24"), import("/static/viaje_tarjeta.js?v=r24")]);
     const { datosTarjeta, modoMovimiento, origenVuelo, pasoCarga, etapaCarga, textoEtapa, CIERRE_ESTATICO_S } = datosV;
     const reducido = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const modo = modoMovimiento(reducido, true);
@@ -2497,10 +2538,10 @@ async function correrIntro({ motivo = "abrir" } = {}) {
   try {
     const reducido = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
     const webgl = !!(renderer && renderer.getContext && renderer.getContext());
-    const { debeMostrarIntro, elegirCuerpo, datosCuerpo, GUARDA_PRIMER_CUADRO_S, CIERRE_INACTIVIDAD_S } = await import("/static/intro_datos.js?v=r15");
+    const { debeMostrarIntro, elegirCuerpo, datosCuerpo, GUARDA_PRIMER_CUADRO_S, CIERRE_INACTIVIDAD_S } = await import("/static/intro_datos.js?v=r24");
     if (!debeMostrarIntro({ motivo, activada: introActivada(), reducido, webgl })) return;
     if (!webgl || !planetasDatos) return;
-    const [{ crearIntro }, { crearTarjetaIntro }] = await Promise.all([import("/static/intro3d.js?v=r15"), import("/static/intro_tarjeta.js?v=r15")]);
+    const [{ crearIntro }, { crearTarjetaIntro }] = await Promise.all([import("/static/intro3d.js?v=r24"), import("/static/intro_tarjeta.js?v=r24")]);
     if (!tarjetaIntro) tarjetaIntro = crearTarjetaIntro(document.body);
     controles.enabled = false;   // la cámara de la partida no se mueve mientras dura la intro
     document.body.classList.add("intro-activa");   // oculta los paneles de la app mientras dura (CSS)
@@ -2574,7 +2615,7 @@ document.querySelectorAll(".casilla-final").forEach((c) => {
 });
 function cargarLogros() {
   if (!promesaLogros) {
-    promesaLogros = import("/static/final_logros.js?v=r15").then(({ crearLogros }) => {
+    promesaLogros = import("/static/final_logros.js?v=r24").then(({ crearLogros }) => {
       logrosPantalla = crearLogros({ contenedor: document.body, alDesbloquear: (l) => { logrosNuevos.push(l); } });
       return logrosPantalla;
     }).catch((e) => { console.warn("logros: no se pudo cargar el módulo", e); return null; });
@@ -2590,7 +2631,7 @@ function revisarEstadoLogros(datos) {
 }
 function cargarMomentos() {
   if (!promesaMomentos) {
-    promesaMomentos = import("/static/final_momentos.js?v=r15").then(({ crearMomentos }) => {
+    promesaMomentos = import("/static/final_momentos.js?v=r24").then(({ crearMomentos }) => {
       momentosPantalla = crearMomentos({ canvas: renderer.domElement, dibujar: () => renderer.render(scene, camara) });
       return momentosPantalla;
     }).catch((e) => { console.warn("momentos: no se pudo cargar el módulo", e); return null; });
@@ -2619,11 +2660,11 @@ async function correrFinal(codigo) {
   accionFinal = null;
   let inactividad = null, limpiarActividad = null;
   try {
-    const { debeMostrarFinal, normalizarResultado, CIERRE_INACTIVIDAD_S } = await import("/static/final_datos.js?v=r15");
+    const { debeMostrarFinal, normalizarResultado, CIERRE_INACTIVIDAD_S } = await import("/static/final_datos.js?v=r24");
     const reducido = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
     if (!debeMostrarFinal({ activada: finActivada(), reducido, terminal: ESTADOS_TERMINALES.includes(codigo) })) return;
     finCorriendo = true;
-    const { crearFinal } = await import("/static/final_tarjeta.js?v=r15");
+    const { crearFinal } = await import("/static/final_tarjeta.js?v=r24");
     await colaLogros;                                 // los logros del último paso ya están evaluados
     const m = await cargarMomentos();
     if (m && estado) m.alFinal({ paso: pasoActual(), codigo });
@@ -2688,7 +2729,7 @@ function reiniciarEstadoDerivado() {
   document.getElementById("hist-cuerpo").replaceChildren();
   document.getElementById("hist-total").textContent = "";
   tiraPasos = []; pintarTira();
-  filasGraficos = []; cursorGrafico = null; geometriaGrafico = null;
+  filasGraficos = []; filasConvergenciaAG = []; claveConvergenciaAG = null; mensajeGrafico = "Sin datos todavía: pulsa Paso o Reproducir."; cursorGrafico = null; geometriaGrafico = null;
   try { dibujarGrafico(); } catch (e) { /* panel plegado */ }
   recomendacionEpoca += 1;
   document.getElementById("rec-lista").replaceChildren(Object.assign(document.createElement("li"), { textContent: TEXTO_REC_VACIO }));
@@ -2720,7 +2761,9 @@ async function cargarPartida(semilla, nivel, tamano = document.getElementById("t
     planetaActivo = datos.planeta;
     modoPlanetaActivo = datos.modo_planeta;
     // Una partida nueva arranca en manual: se reaplica el modo de control elegido (si no es el manual simple)
-    if (config.control && (config.control !== "manual" || config.veto)) {
+    // R24: se envía siempre (también en manual con el veto apagado): la sesión nueva nace con el veto encendido y, si no se
+    // le dice lo contrario, el HUD devolvía la casilla a «activado» (el tutorial lo hacía visible al abrir el modo manual)
+    if (config.control) {
       const control = await llamar("POST", "/modo", { modo: config.control, veto: config.veto });
       if (!control) return false;
       datos = control;
@@ -2978,6 +3021,9 @@ function mostrarMeta(codigo, cadena = null) {
     li.textContent = `${nombre}: ${valor}`;
     return li;
   }));
+  const causa = causaFinal(estado), dano = avisoDano(estado);   // R24: la meta también dice por qué terminó y si hubo daño
+  if (dano) { const li = document.createElement("li"); li.className = "meta-aviso-dano"; li.textContent = dano; resumenLista.prepend(li); }
+  if (causa && estado.estado !== "EXITO") { const li = document.createElement("li"); li.className = "meta-causa"; li.textContent = `Causa: ${causa.texto}`; resumenLista.appendChild(li); }
   const rec = textoNuevoRecord(ultimoRecord);
   if (rec) { const li = document.createElement("li"); li.textContent = `${rec.nuevo ? "★ " : ""}${rec.titulo}`; if (rec.nuevo) li.className = "nuevo-record"; li.title = rec.detalle; resumenLista.appendChild(li); }
   document.getElementById("meta-puntaje-ayuda").textContent = `${ayudaPuntaje(estado && estado.puntaje_formula)} ${AYUDA_SITIOS_Y_CIENCIA}`;
@@ -2992,7 +3038,7 @@ function mostrarMeta(codigo, cadena = null) {
   }
   document.getElementById("meta-titulo").textContent = cadena
     ? "Cadena automática terminada"
-    : codigo === "EXITO" ? "¡Meta alcanzada!" : `Misión terminada: ${nombreEstado(codigo)}`;
+    : codigo === "EXITO" ? (dano ? "Meta alcanzada, con daño" : "¡Meta alcanzada!") : `Misión terminada: ${nombreEstado(codigo)}`;
   metaMapa = "repetir";
   metaNivel = estado.nivel;
   pintarMetaElecciones();
@@ -3021,6 +3067,7 @@ document.getElementById("meta-salir").addEventListener("click", () => { volverAl
 let pausaActiva = false;
 function abrirPausa() {
   pausaActiva = true;
+  sincronizarVelocidadPausa();
   detenerReproduccion();
   document.getElementById("pausa").classList.remove("oculto");
 }
@@ -3039,6 +3086,17 @@ document.getElementById("pausa-opciones").addEventListener("click", (ev) => {
   panel.classList.toggle("oculto");
   ev.currentTarget.setAttribute("aria-expanded", String(!panel.classList.contains("oculto")));
 });
+// R24: la barra (#velocidad) es la única fuente de la velocidad; las opciones de la pausa copian sus opciones y su valor
+function sincronizarVelocidadPausa() {
+  const barra = document.getElementById("velocidad"), pausa = document.getElementById("pausa-velocidad");
+  if (!barra || !pausa) return;
+  if (pausa.options.length !== barra.options.length) {
+    pausa.replaceChildren(...[...barra.options].map((o) => { const n = document.createElement("option"); n.value = o.value; n.textContent = o.textContent; return n; }));
+  }
+  pausa.value = barra.value;
+}
+sincronizarVelocidadPausa();
+document.getElementById("velocidad").addEventListener("change", sincronizarVelocidadPausa);
 document.getElementById("pausa-velocidad").addEventListener("change", (ev) => {
   document.getElementById("velocidad").value = ev.target.value;
 });
@@ -3507,11 +3565,19 @@ const SERIES = {
   difuso: { prob: false, decimales: 3, escala: "fija", lineas: [
     { clave: "velocidad", nombre: "velocidad", color: "#6ee7a8" },
   ] },
-  ag: { prob: false, decimales: 2, escala: "auto", lineas: [
-    { clave: "fitness", nombre: "fitness", color: "#c39bff" },
+  // R24: la pestaña AG muestra la convergencia real del algoritmo (mejor y promedio del fitness por generación), no el fitness por paso
+  // (que solo existe en modo AG y dejaba la gráfica vacía en el resto). Sale de GET /ag/evolucion, o de GET /ag como respaldo.
+  ag: { prob: false, decimales: 2, escala: "auto", eje: "generación", lineas: [
+    { clave: "mejor", nombre: "mejor de la generación", color: "#c39bff" },
+    { clave: "media", nombre: "promedio de la población", color: "#6ee7a8" },
   ] },
 };
 let filasGraficos = [];          // filas del historial sin filtrar
+let filasConvergenciaAG = [];    // R24: una fila por generación del AG ({n, mejor, media})
+let claveConvergenciaAG = null;  // de qué partida y plan son esas filas (para no pedirlas en cada paso)
+let mensajeGrafico = "Sin datos todavía: pulsa Paso o Reproducir.";
+const filasDeLaSerie = () => (serieGrafico === "ag" ? filasConvergenciaAG : filasGraficos);
+const rotuloEje = () => SERIES[serieGrafico].eje || "paso";
 let serieGrafico = "rna";        // pestaña activa
 const ocultas = new Set();       // claves de líneas ocultas con la leyenda
 let cursorGrafico = null;        // fila bajo el ratón
@@ -3530,7 +3596,19 @@ async function refrescarGraficos() {
   const serie = await llamar("GET", "/serie");
   if (!serie) return;
   filasGraficos = serie.filas.map((f) => ({ ...f, p_libre: f.p_libre ?? null, p_obstaculo: f.p_obstaculo ?? null }));
+  await refrescarConvergenciaAG();
   dibujarGrafico();
+}
+// R24: la convergencia del AG se calcula al crear el plan: se pide una vez por partida y plan (cambia si hay replanteos)
+async function refrescarConvergenciaAG() {
+  if (serieGrafico !== "ag" || !estado || estado.sin_partida) return;
+  const clave = `${estado.semilla}:${estado.nivel}:${estado.replanes ?? 0}:${estado.planeta ?? ""}`;
+  if (clave === claveConvergenciaAG) return;
+  let r = await pedirSinAviso("/ag/evolucion");
+  if (!r.ok || !serieConvergencia(r.cuerpo).length) r = await pedirSinAviso("/ag");   // respaldo: el laboratorio genético
+  filasConvergenciaAG = r.ok ? serieConvergencia(r.cuerpo) : [];
+  mensajeGrafico = filasConvergenciaAG.length ? "" : "Esta partida no tiene una evolución del AG que mostrar.";
+  claveConvergenciaAG = filasConvergenciaAG.length || r.status === 404 ? clave : null;   // un fallo de red se reintenta
 }
 
 function dibujarGrafico() {
@@ -3550,17 +3628,18 @@ function dibujarGrafico() {
   const x0 = 46, x1 = ancho - 12, y0 = 10, y1 = alto - 24;
   ctx.font = "12px 'Segoe UI', system-ui, sans-serif";
 
-  if (!filasGraficos.length) {
+  const datosSerie = filasDeLaSerie();
+  if (!datosSerie.length) {
     ctx.fillStyle = "#98a4bb";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText("Sin datos todavía: pulsa Paso o Reproducir.", ancho / 2, alto / 2);
+    ctx.fillText(serieGrafico === "ag" ? (mensajeGrafico || "Calculando la evolución del AG...") : "Sin datos todavía: pulsa Paso o Reproducir.", ancho / 2, alto / 2);
     geometriaGrafico = null;
     return;
   }
 
-  const filas = filasGraficos.filter((f) => lineas.some((l) => f[l.clave] != null));
-  const ns = filasGraficos.map((f) => f.n);
+  const filas = datosSerie.filter((f) => lineas.some((l) => f[l.clave] != null));
+  const ns = datosSerie.map((f) => f.n);
   const nMin = Math.min(...ns);
   const nMax = Math.max(...ns);
   let yMin = 0;
@@ -3596,9 +3675,9 @@ function dibujarGrafico() {
   // Eje X: primer y último paso
   ctx.textBaseline = "top";
   ctx.textAlign = "left";
-  ctx.fillText(`paso ${nMin}`, x0, y1 + 8);
+  ctx.fillText(`${rotuloEje()} ${nMin}`, x0, y1 + 8);
   ctx.textAlign = "right";
-  ctx.fillText(`paso ${nMax}`, x1, y1 + 8);
+  ctx.fillText(`${rotuloEje()} ${nMax}`, x1, y1 + 8);
 
   // Series: un trazo luminoso por línea; los huecos (valor nulo) cortan el trazo
   for (const l of lineas) {
@@ -3689,6 +3768,7 @@ document.querySelectorAll(".tab[data-serie]").forEach((boton) => {
     ocultarTip();
     renderLeyenda();
     dibujarGrafico();
+    if (serieGrafico === "ag") refrescarConvergenciaAG().then(dibujarGrafico);
   });
 });
 const lienzoGrafico = document.getElementById("grafico");
@@ -3710,7 +3790,7 @@ lienzoGrafico.addEventListener("mousemove", (ev) => {
   const partes = g.lineas
     .filter((l) => mejor[l.clave] != null)
     .map((l) => `${l.nombre} ${formatoValor(mejor[l.clave])}`);
-  tip.textContent = `paso ${mejor.n} · ${mejor.modo} · ${partes.join(" · ") || "sin valores"}`;
+  tip.textContent = `${rotuloEje()} ${mejor.n}${mejor.modo ? ` · ${mejor.modo}` : ""} · ${partes.join(" · ") || "sin valores"}`;
 });
 lienzoGrafico.addEventListener("mouseleave", () => {
   cursorGrafico = null;
@@ -3742,7 +3822,7 @@ function cineCargar() {
   if (!cineCarga) {
     cineCarga = (async () => {
       const [datos, { crearDirector }, ui] = await Promise.all([
-        import("/static/cine_datos.js?v=r15"), import("/static/cine3d.js?v=r15"), import("/static/cine_ui.js?v=r15")]);
+        import("/static/cine_datos.js?v=r24"), import("/static/cine3d.js?v=r24"), import("/static/cine_ui.js?v=r24")]);
       const director = crearDirector({
         THREE, escena: scene, camara, controles, sueloEn: alturaTerreno, reducido: cineReducido(),
         celdas: () => limitesMapa || { columnas: 60, filas: 40 },
@@ -3799,7 +3879,7 @@ async function cinePostActivar(on) {
     if (!cinePostCarga) {
       const base = "/static/vendor/postprocessing/";
       cinePostCarga = Promise.all([
-        import("/static/cine_post.js?v=r15"), import(base + "EffectComposer.js"), import(base + "RenderPass.js"), import(base + "UnrealBloomPass.js"),
+        import("/static/cine_post.js?v=r24"), import(base + "EffectComposer.js"), import(base + "RenderPass.js"), import(base + "UnrealBloomPass.js"),
         import(base + "BokehPass.js"), import(base + "ShaderPass.js"), import(base + "OutputPass.js"), cineCargar()]).catch((e) => { cinePostCarga = null; throw e; });
     }
     const [{ crearPostproceso }, a, b, c, d, f, g] = await cinePostCarga;
@@ -3886,13 +3966,22 @@ for (const tipo of ["pointerdown", "wheel"]) {
   }, { capture: true, passive: true });
 }
 // ---------- entrada ----------
+// R24: el menú de inicio y los diálogos modales (laboratorio, errores, meta, pausa, capas) tienen el teclado; ningún atajo del juego actúa
+function pantallaBloqueada() {
+  return {
+    menuVisible: !document.getElementById("menu").classList.contains("oculto"),
+    modalVisible: Boolean(document.querySelector('[aria-modal="true"]:not(.oculto)')),
+  };
+}
+const atajosPermitidos = (ev) => atajoDeJuegoPermitido(ev.target, pantallaBloqueada());
 window.addEventListener("keydown", (ev) => {
   if (finActiva()) return;   // con la pantalla final abierta no responde ningún atajo de la partida
+  if (esCampoDeTexto(ev.target) && ev.key !== "Escape") return;   // escribir en un campo (semilla, filtro del historial...) nunca mueve ni dispara
   // Con el director en vivo solo valen Esc y H; el resto de atajos del juego (espacio, flechas, WASD, zoom) no hacen nada
   if (ev.key === "Escape" && !pausaActiva && document.body.classList.contains("cine") && document.getElementById("laboratorio").classList.contains("oculto")) { ev.preventDefault(); salirCine(); return; }   // Esc sale del cine (con o sin director) antes de abrir la pausa
   if (cineVivo()) {
     if (ev.key === "Escape") { cineActivar(false); return; }
-    if (!(ev.key === "h" || ev.key === "H") || ["INPUT", "SELECT", "TEXTAREA"].includes(ev.target.tagName)) {
+    if (!(ev.key === "h" || ev.key === "H") || esCampoDeTexto(ev.target)) {
       if (ev.key === " " && ev.target === document.body) { ev.preventDefault(); alternarReproduccion(); }   // en el cine, la barra espaciadora arranca o pausa
       return;
     }
@@ -3900,6 +3989,7 @@ window.addEventListener("keydown", (ev) => {
   // Esc: pausa (si no hay un laboratorio abierto, que cierra con Esc por su cuenta)
   if (ev.key === "Escape") {
     if (!document.getElementById("laboratorio").classList.contains("oculto")) return;
+    if (!pausaActiva && pantallaBloqueada().modalVisible) return;   // otro diálogo (meta, error, capa) cierra por su cuenta
     // Esc solo es pausa durante una partida: con el menú o la configuración visibles, no hace nada
     const enPartida = document.getElementById("menu").classList.contains("oculto") && estado && !estado.sin_partida;
     if (!enPartida && !pausaActiva) return;
@@ -3907,8 +3997,9 @@ window.addEventListener("keydown", (ev) => {
     return;
   }
   if (pausaActiva) return;
+  if (!atajosPermitidos(ev)) return;   // menú o diálogo modal abierto, o foco en un campo: sin atajos de la partida
   // H: modo cine, oculta los paneles y deja la escena (no actúa mientras se escribe en un campo)
-  if ((ev.key === "h" || ev.key === "H") && !["INPUT", "SELECT", "TEXTAREA"].includes(ev.target.tagName)) {
+  if (ev.key === "h" || ev.key === "H") {
     if (cineVivo()) { salirCine(); return; }   // H otra vez: el director se desactiva
     document.body.classList.toggle("cine");
     if (document.body.classList.contains("cine") && document.getElementById("cine-director").checked) {
@@ -4005,6 +4096,7 @@ document.getElementById("zoom-mas").addEventListener("click", () => { if (modoCa
 document.getElementById("zoom-menos").addEventListener("click", () => { if (modoCamara !== "orbita") fijarModoCamara("orbita"); zoomPaso(1 / PASO_ZOOM); });
 document.getElementById("encuadrar").addEventListener("click", () => {
   if (modoCamara !== "orbita") fijarModoCamara("orbita");   // las vistas fijas son de la órbita
+  vistaOrbita = null; rotularSelectorCamara();
   if (!grupoRover.children.length) return;
   camaraSiguiendo = true;
   const p = grupoRover.position;
@@ -4018,6 +4110,7 @@ document.getElementById("mapa-completo").addEventListener("click", () => {
   if (modoCamara !== "orbita") fijarModoCamara("orbita");   // las vistas fijas son de la órbita
   if (!mapa) return;
   camaraSiguiendo = false;
+  vistaOrbita = "todo"; rotularSelectorCamara();
   const cx = mapa.columnas / 2;
   const cz = mapa.filas / 2;
   const distancia = Math.max(mapa.columnas, mapa.filas) * 1.05;
@@ -4031,6 +4124,7 @@ document.getElementById("ver-mapa").addEventListener("click", () => {
   // Vista de mapa: desde arriba, siguiendo al rover (el giro libre sigue disponible)
   if (!grupoRover.children.length) return;
   camaraSiguiendo = true;
+  vistaOrbita = "mapa"; rotularSelectorCamara();
   const p = grupoRover.position;
   controles.target.set(p.x, p.y + 0.25, p.z);
   camara.position.set(p.x, p.y + 16, p.z + 9);
@@ -4157,7 +4251,7 @@ function seguirVehiculo() {
   camaraSiguiendo = true;
 }
 window.addEventListener("keydown", (ev) => {
-  if ((ev.key === "f" || ev.key === "F") && !["INPUT", "SELECT", "TEXTAREA"].includes(ev.target.tagName) && !finActiva()) seguirVehiculo();
+  if ((ev.key === "f" || ev.key === "F") && atajosPermitidos(ev) && !finActiva()) seguirVehiculo();
 });
 
 // ---------- modos de cámara (auditoría 22/11) ----------
@@ -4165,6 +4259,12 @@ window.addEventListener("keydown", (ev) => {
 // prioridad. Los modos con el rover escriben la cámara con amortiguación y nunca bajan del terreno.
 const MODOS_CAMARA = [["orbita", "Órbita"], ["persecucion", "Persecución"], ["primera", "Primera persona"], ["cenital", "Cenital"]];
 let modoCamara = "orbita";
+let vistaOrbita = null;   // R24: encuadre puesto en órbita: "mapa", "todo" o null (el selector lo muestra)
+function rotularSelectorCamara() {
+  const sel = document.getElementById("modo-camara");
+  const v = valorSelectorCamara(modoCamara, vistaOrbita);
+  if (sel && sel.value !== v) sel.value = v;
+}
 const _camDestino = new THREE.Vector3(), _camMira = new THREE.Vector3(), _camMiraSuave = new THREE.Vector3();
 let _camMiraIniciada = false;
 function camaraDeModo(dt) {
@@ -4191,12 +4291,12 @@ function camaraDeModo(dt) {
 function fijarModoCamara(modo) {
   if (!MODOS_CAMARA.some(([m]) => m === modo)) modo = "orbita";
   modoCamara = modo;
+  vistaOrbita = null;
   _camMiraIniciada = false;
   controles.enabled = modo === "orbita";
   if (modo === "orbita") { camaraSiguiendo = true; controles.update(); }
   document.body.classList.toggle("camara-primera", modo === "primera");
-  const sel = document.getElementById("modo-camara");
-  if (sel && sel.value !== modo) sel.value = modo;
+  rotularSelectorCamara();
   try { localStorage.setItem("ares.camara", modo); } catch (e) { /* sin almacenamiento */ }
 }
 function montarSelectorCamara() {
@@ -4206,8 +4306,13 @@ function montarSelectorCamara() {
   etiqueta.title = "Modo de cámara (tecla C para cambiar)";
   etiqueta.append(document.createTextNode("Cámara "));
   const sel = document.createElement("select"); sel.id = "modo-camara";
-  for (const [v, t] of MODOS_CAMARA) { const o = document.createElement("option"); o.value = v; o.textContent = t; sel.append(o); }
-  sel.addEventListener("change", () => fijarModoCamara(sel.value));
+  for (const [v, t] of [...MODOS_CAMARA, ...VISTAS_ORBITA]) { const o = document.createElement("option"); o.value = v; o.textContent = t; sel.append(o); }
+  sel.addEventListener("change", () => {
+    // «Mapa» y «Mapa completo» son encuadres de la órbita: se piden con los mismos botones de la zona de vista
+    if (sel.value === "mapa") document.getElementById("ver-mapa").click();
+    else if (sel.value === "todo") document.getElementById("mapa-completo").click();
+    else { fijarModoCamara(sel.value); if (sel.value === "orbita") document.getElementById("encuadrar").click(); }
+  });
   etiqueta.append(sel);
   const cineB = document.getElementById("boton-cine");
   barra.insertBefore(etiqueta, cineB || null);
@@ -4221,10 +4326,35 @@ function montarSelectorCamara() {
   try { guardado = localStorage.getItem("ares.camara") || "orbita"; } catch (e) { /* sin almacenamiento */ }
   fijarModoCamara(guardado);
 }
+// R24: tras mover la vista a mano, un botón visible devuelve el seguimiento; además la cámara vuelve sola (ver revisarSeguimientoCamara)
+const botonVolverASeguir = document.createElement("button");
+botonVolverASeguir.id = "volver-a-seguir"; botonVolverASeguir.type = "button"; botonVolverASeguir.className = "volver-a-seguir oculto";
+botonVolverASeguir.addEventListener("click", () => seguirVehiculo());
+document.body.append(botonVolverASeguir);
+let _ultimaRevisionCamara = 0, _botonSeguirVisible = null;
+function revisarSeguimientoCamara() {
+  const ahora = performance.now();
+  if (ahora - _ultimaRevisionCamara < 250) return;
+  _ultimaRevisionCamara = ahora;
+  if ((vistaOrbita === "todo") !== _rutaGruesa) { _rutaGruesa = vistaOrbita === "todo"; if (ultimaRuta) dibujarRuta(ultimaRuta); dibujarRecorrido(); }
+  const hay = Boolean(grupoRover.children.length) && Boolean(mapa);
+  const oferta = hay && hayQueOfrecerSeguir({ siguiendo: camaraSiguiendo, modo: modoCamara, cineVivo: cineVivo() });
+  if (oferta && debeVolverASeguir({
+    siguiendo: camaraSiguiendo, modo: modoCamara, vistaOrbita, interactuando: interaccionCamara.activa,
+    segundosSinTocar: (ahora - interaccionCamara.desde) / 1000, vehiculoFuera: proyectarEvento(grupoRover.position).fuera,
+    seguirPermitido: document.getElementById("pausa-camara").checked, cineVivo: cineVivo(),
+  })) { camaraSiguiendo = true; if (vistaOrbita === "todo") { vistaOrbita = null; rotularSelectorCamara(); } }
+  const visible = oferta && !camaraSiguiendo && document.getElementById("menu").classList.contains("oculto");
+  if (visible !== _botonSeguirVisible) {
+    _botonSeguirVisible = visible;
+    botonVolverASeguir.classList.toggle("oculto", !visible);
+    botonVolverASeguir.textContent = `⌖ Volver a seguir ${alVehiculo(vehiculoActual())}`;
+  }
+}
 try { montarSelectorCamara(); } catch (e) { console.warn("modos de cámara: no se pudo montar el selector", e); }
 // Tecla C: recorre los modos (no actúa mientras se escribe en un campo ni con el director de cine)
 window.addEventListener("keydown", (ev) => {
-  if ((ev.key === "c" || ev.key === "C") && !["INPUT", "SELECT", "TEXTAREA"].includes(ev.target.tagName) && !cineVivo() && !finActiva()) {
+  if ((ev.key === "c" || ev.key === "C") && atajosPermitidos(ev) && !cineVivo() && !finActiva()) {
     const i = MODOS_CAMARA.findIndex(([m]) => m === modoCamara);
     fijarModoCamara(MODOS_CAMARA[(i + 1) % MODOS_CAMARA.length][0]);
   }
@@ -4303,6 +4433,7 @@ function animar() {
   } else if (modoCamara !== "orbita" && grupoRover.children.length) {
     camaraDeModo(dt);               // persecución, primera persona o cenital: la cámara va con el rover
   } else {
+  revisarSeguimientoCamara();
   if (camaraSiguiendo && grupoRover.children.length) {
     if (encuadreEvento && performance.now() > encuadreEvento.hasta) encuadreEvento = null;
     const p = encuadreEvento ? encuadreEvento.punto : grupoRover.position;   // breve encuadre de un evento fuera de cuadro

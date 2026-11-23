@@ -22,6 +22,7 @@ import {
 import { crearMarcasEvento } from "/static/marcas_evento.js?v=r15";
 import { crearRecords } from "/static/records.js?v=r15";
 import { textoNuevoRecord } from "/static/records_datos.js?v=r15";
+import { esCampoDeTexto, atajoDeJuegoPermitido } from "/static/entrada_datos.js?v=r15";
 import { crearComparar } from "/static/comparar.js?v=r15";
 import { crearTutorial } from "/static/tutorial.js?v=r15";
 import { TEXTO_CAMBIO_MODO } from "/static/tutorial_datos.js?v=r15";
@@ -2720,7 +2721,9 @@ async function cargarPartida(semilla, nivel, tamano = document.getElementById("t
     planetaActivo = datos.planeta;
     modoPlanetaActivo = datos.modo_planeta;
     // Una partida nueva arranca en manual: se reaplica el modo de control elegido (si no es el manual simple)
-    if (config.control && (config.control !== "manual" || config.veto)) {
+    // R24: se envía siempre (también en manual con el veto apagado): la sesión nueva nace con el veto encendido y, si no se
+    // le dice lo contrario, el HUD devolvía la casilla a «activado» (el tutorial lo hacía visible al abrir el modo manual)
+    if (config.control) {
       const control = await llamar("POST", "/modo", { modo: config.control, veto: config.veto });
       if (!control) return false;
       datos = control;
@@ -3021,6 +3024,7 @@ document.getElementById("meta-salir").addEventListener("click", () => { volverAl
 let pausaActiva = false;
 function abrirPausa() {
   pausaActiva = true;
+  sincronizarVelocidadPausa();
   detenerReproduccion();
   document.getElementById("pausa").classList.remove("oculto");
 }
@@ -3039,6 +3043,17 @@ document.getElementById("pausa-opciones").addEventListener("click", (ev) => {
   panel.classList.toggle("oculto");
   ev.currentTarget.setAttribute("aria-expanded", String(!panel.classList.contains("oculto")));
 });
+// R24: la barra (#velocidad) es la única fuente de la velocidad; las opciones de la pausa copian sus opciones y su valor
+function sincronizarVelocidadPausa() {
+  const barra = document.getElementById("velocidad"), pausa = document.getElementById("pausa-velocidad");
+  if (!barra || !pausa) return;
+  if (pausa.options.length !== barra.options.length) {
+    pausa.replaceChildren(...[...barra.options].map((o) => { const n = document.createElement("option"); n.value = o.value; n.textContent = o.textContent; return n; }));
+  }
+  pausa.value = barra.value;
+}
+sincronizarVelocidadPausa();
+document.getElementById("velocidad").addEventListener("change", sincronizarVelocidadPausa);
 document.getElementById("pausa-velocidad").addEventListener("change", (ev) => {
   document.getElementById("velocidad").value = ev.target.value;
 });
@@ -3886,13 +3901,22 @@ for (const tipo of ["pointerdown", "wheel"]) {
   }, { capture: true, passive: true });
 }
 // ---------- entrada ----------
+// R24: el menú de inicio y los diálogos modales (laboratorio, errores, meta, pausa, capas) tienen el teclado; ningún atajo del juego actúa
+function pantallaBloqueada() {
+  return {
+    menuVisible: !document.getElementById("menu").classList.contains("oculto"),
+    modalVisible: Boolean(document.querySelector('[aria-modal="true"]:not(.oculto)')),
+  };
+}
+const atajosPermitidos = (ev) => atajoDeJuegoPermitido(ev.target, pantallaBloqueada());
 window.addEventListener("keydown", (ev) => {
   if (finActiva()) return;   // con la pantalla final abierta no responde ningún atajo de la partida
+  if (esCampoDeTexto(ev.target) && ev.key !== "Escape") return;   // escribir en un campo (semilla, filtro del historial...) nunca mueve ni dispara
   // Con el director en vivo solo valen Esc y H; el resto de atajos del juego (espacio, flechas, WASD, zoom) no hacen nada
   if (ev.key === "Escape" && !pausaActiva && document.body.classList.contains("cine") && document.getElementById("laboratorio").classList.contains("oculto")) { ev.preventDefault(); salirCine(); return; }   // Esc sale del cine (con o sin director) antes de abrir la pausa
   if (cineVivo()) {
     if (ev.key === "Escape") { cineActivar(false); return; }
-    if (!(ev.key === "h" || ev.key === "H") || ["INPUT", "SELECT", "TEXTAREA"].includes(ev.target.tagName)) {
+    if (!(ev.key === "h" || ev.key === "H") || esCampoDeTexto(ev.target)) {
       if (ev.key === " " && ev.target === document.body) { ev.preventDefault(); alternarReproduccion(); }   // en el cine, la barra espaciadora arranca o pausa
       return;
     }
@@ -3900,6 +3924,7 @@ window.addEventListener("keydown", (ev) => {
   // Esc: pausa (si no hay un laboratorio abierto, que cierra con Esc por su cuenta)
   if (ev.key === "Escape") {
     if (!document.getElementById("laboratorio").classList.contains("oculto")) return;
+    if (!pausaActiva && pantallaBloqueada().modalVisible) return;   // otro diálogo (meta, error, capa) cierra por su cuenta
     // Esc solo es pausa durante una partida: con el menú o la configuración visibles, no hace nada
     const enPartida = document.getElementById("menu").classList.contains("oculto") && estado && !estado.sin_partida;
     if (!enPartida && !pausaActiva) return;
@@ -3907,8 +3932,9 @@ window.addEventListener("keydown", (ev) => {
     return;
   }
   if (pausaActiva) return;
+  if (!atajosPermitidos(ev)) return;   // menú o diálogo modal abierto, o foco en un campo: sin atajos de la partida
   // H: modo cine, oculta los paneles y deja la escena (no actúa mientras se escribe en un campo)
-  if ((ev.key === "h" || ev.key === "H") && !["INPUT", "SELECT", "TEXTAREA"].includes(ev.target.tagName)) {
+  if (ev.key === "h" || ev.key === "H") {
     if (cineVivo()) { salirCine(); return; }   // H otra vez: el director se desactiva
     document.body.classList.toggle("cine");
     if (document.body.classList.contains("cine") && document.getElementById("cine-director").checked) {
@@ -4157,7 +4183,7 @@ function seguirVehiculo() {
   camaraSiguiendo = true;
 }
 window.addEventListener("keydown", (ev) => {
-  if ((ev.key === "f" || ev.key === "F") && !["INPUT", "SELECT", "TEXTAREA"].includes(ev.target.tagName) && !finActiva()) seguirVehiculo();
+  if ((ev.key === "f" || ev.key === "F") && atajosPermitidos(ev) && !finActiva()) seguirVehiculo();
 });
 
 // ---------- modos de cámara (auditoría 22/11) ----------
@@ -4224,7 +4250,7 @@ function montarSelectorCamara() {
 try { montarSelectorCamara(); } catch (e) { console.warn("modos de cámara: no se pudo montar el selector", e); }
 // Tecla C: recorre los modos (no actúa mientras se escribe en un campo ni con el director de cine)
 window.addEventListener("keydown", (ev) => {
-  if ((ev.key === "c" || ev.key === "C") && !["INPUT", "SELECT", "TEXTAREA"].includes(ev.target.tagName) && !cineVivo() && !finActiva()) {
+  if ((ev.key === "c" || ev.key === "C") && atajosPermitidos(ev) && !cineVivo() && !finActiva()) {
     const i = MODOS_CAMARA.findIndex(([m]) => m === modoCamara);
     fijarModoCamara(MODOS_CAMARA[(i + 1) % MODOS_CAMARA.length][0]);
   }

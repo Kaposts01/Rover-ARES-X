@@ -701,7 +701,8 @@ export function iniciarLaboratorios(dependencias) {
   });
   $("cerrar-laboratorio").addEventListener("click", () => $("laboratorio").classList.add("oculto"));
   document.addEventListener("keydown", (ev) => {
-    if (ev.key === "Escape" && !$("laboratorio").classList.contains("oculto")) $("laboratorio").classList.add("oculto");
+    // R24: cerrar el laboratorio gasta el Esc; sin stopPropagation, el manejador de la partida lo recibía después y abría la pausa
+    if (ev.key === "Escape" && !$("laboratorio").classList.contains("oculto")) { $("laboratorio").classList.add("oculto"); ev.stopPropagation(); }
   });
   for (const b of document.querySelectorAll(".lab-tab")) b.addEventListener("click", () => { mostrarSeccion(b.dataset.lab); setTimeout(seguirPasoLaboratorio, 50); });
 

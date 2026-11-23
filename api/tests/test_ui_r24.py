@@ -166,6 +166,7 @@ def test_la_camara_vuelve_a_seguir_sola():
     assert f(vehiculoFuera=True, segundosSinTocar=2) is True   # fuera de cuadro y quieta
     assert f(vehiculoFuera=True, segundosSinTocar=0.2) is False
     assert f(segundosSinTocar=60, vistaOrbita="todo") is False  # «Mapa completo» es una vista fija
+    assert f(segundosSinTocar=60, vistaOrbita="todo", vehiculoFuera=True) is False
     assert f(segundosSinTocar=60, seguirPermitido=False) is False   # el jugador apagó el seguimiento en Opciones
     assert f(segundosSinTocar=60, modo="primera") is False
     assert f(segundosSinTocar=60, siguiendo=True) is False
@@ -205,3 +206,9 @@ def test_los_importadores_usan_una_sola_version():
         if ruta.suffix in (".js", ".html"):
             versiones |= set(re.findall(r"\?v=([A-Za-z0-9]+)", ruta.read_text(encoding="utf-8")))
     assert versiones == {"r24"}
+
+
+def test_cerrar_el_laboratorio_con_esc_no_abre_la_pausa():
+    lab = _lee("laboratorio.js")
+    linea = [l for l in lab.splitlines() if 'ev.key === "Escape" && !$("laboratorio")' in l][0]
+    assert "stopPropagation()" in linea

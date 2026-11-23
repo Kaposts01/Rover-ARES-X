@@ -300,8 +300,10 @@ const materialRutaPlan = new THREE.MeshBasicMaterial({ color: 0xffc857, toneMapp
 const materialRutaReal = new THREE.MeshBasicMaterial({ color: 0x5fd3ff, toneMapped: false });
 const materialRutaBorde = new THREE.MeshBasicMaterial({ color: 0x0b1020, toneMapped: false, depthWrite: false });   // sin escribir profundidad: el trazo de color va encima del borde
 // R24: los colores de la ruta salen del planeta (estiloRuta): contraste con su suelo, con un borde de luminosidad opuesta
+let ultimaRuta = null, _rutaGruesa = false;   // en la vista «Todo» la cámara está lejos: la ruta se dibuja más gruesa para que se distinga
 function estiloRutaActual() {
   const e = estiloRuta(planetaActivo);
+  if (_rutaGruesa) { e.radioPlan *= 3; e.radioReal *= 3; e.radioBorde *= 2.5; }
   materialRutaPlan.color.setHex(e.plan); materialRutaReal.color.setHex(e.real); materialRutaBorde.color.setHex(e.borde);
   return e;
 }
@@ -1516,10 +1518,11 @@ function puntoRuta(f, c) {
 }
 function dibujarRuta(ruta) {
   grupoRuta.clear();
+  ultimaRuta = ruta;
   if (!ruta || ruta.length < 2) return;
   const estilo = estiloRutaActual();
   const puntos = ruta.map(([f, c]) => puntoRuta(f, c));
-  const raya = 0.16;   // largo de cada raya; el hueco es igual
+  const raya = _rutaGruesa ? 0.45 : 0.16;   // largo de cada raya; el hueco es igual
   for (let i = 1; i < puntos.length; i++) {
     const a = puntos[i - 1];
     const b = puntos[i];
@@ -4333,6 +4336,7 @@ function revisarSeguimientoCamara() {
   const ahora = performance.now();
   if (ahora - _ultimaRevisionCamara < 250) return;
   _ultimaRevisionCamara = ahora;
+  if ((vistaOrbita === "todo") !== _rutaGruesa) { _rutaGruesa = vistaOrbita === "todo"; if (ultimaRuta) dibujarRuta(ultimaRuta); dibujarRecorrido(); }
   const hay = Boolean(grupoRover.children.length) && Boolean(mapa);
   const oferta = hay && hayQueOfrecerSeguir({ siguiendo: camaraSiguiendo, modo: modoCamara, cineVivo: cineVivo() });
   if (oferta && debeVolverASeguir({

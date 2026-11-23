@@ -15,8 +15,9 @@ export function valorSelectorCamara(modo, vistaOrbita) {
 export function debeVolverASeguir(e) {
   if (!e || e.siguiendo || !e.seguirPermitido || e.cineVivo || e.interactuando) return false;
   if (e.modo && e.modo !== "orbita") return false;          // los demás modos ya van con el vehículo
+  if (e.vistaOrbita === "todo") return false;               // «Mapa completo» es una vista fija a propósito: solo el botón la deshace
   if (e.vehiculoFuera && e.segundosSinTocar >= SEGUNDOS_QUIETA_SI_FUERA) return true;
-  return e.vistaOrbita !== "todo" && e.segundosSinTocar >= SEGUNDOS_SIN_TOCAR_PARA_SEGUIR;   // «Mapa completo» es una vista fija a propósito
+  return e.segundosSinTocar >= SEGUNDOS_SIN_TOCAR_PARA_SEGUIR;
 }
 
 // ¿Se muestra el botón «Volver a seguir»?

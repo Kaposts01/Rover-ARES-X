@@ -32,8 +32,11 @@ PUNTOS_ENTRADA = {
     "distancia": {"cerca": [0, 0, 3, 6], "media": [4, 10, 16], "lejos": [12, 17, 20, 20]},
     "bateria": {"critica": [0, 0, 15, 30], "baja": [20, 40, 60], "alta": [50, 70, 100, 100]},
     "inclinacion": {"plana": [0, 0, 5, 12], "media": [8, 18, 28], "fuerte": [24, 32, 45, 45]},
-    # ev3-d40 A: temperatura exterior en °C como cuarta entrada (§2, §10.2)
-    "temperatura": {"fria": [-80, -80, -40, -20], "templada": [-40, -5, 30], "caliente": [10, 35, 80, 80]},
+    # ev3-d40 A: cuarta entrada, en °C. R24: en la partida jugable es la temperatura INTERNA del vehículo (juego/termico.py), no la
+    # exterior. El universo llega a 80 °C: por encima se satura (80 °C ya es «caliente» con fuerza 1; la tolerancia del vehículo es 60 °C,
+    # dentro del universo). «caliente» empieza en 30 °C (antes 10): la T_int de Marte y Tierra vive entre -5 y 25 °C y no debe activar
+    # R10 (ahí el difuso no cambia); de 30 a 50 °C la fuerza sube de 0 a 1 y la velocidad baja a «moderada».
+    "temperatura": {"fria": [-80, -80, -40, -20], "templada": [-40, -5, 30], "caliente": [30, 50, 80, 80]},
 }
 # Conjuntos de salida (velocidad 0..1)
 PUNTOS_SALIDA = {
@@ -148,9 +151,14 @@ def validar_puntos(pts, lo: float, hi: float, nombre: str) -> list:
     return v
 
 
+# R24: nombres para mostrar (las claves del motor y de la API siguen sin tilde; el texto que ve el usuario, no)
+NOMBRE_VISIBLE = {"bateria": "batería", "inclinacion": "inclinación", "critica": "crítica", "rapida": "rápida",
+                  "templada": "templada", "fria": "fría", "media": "media"}
+
+
 def texto_regla(si, entonces) -> str:
-    cond = " y ".join(f"{v} es {e}" for v, e in si)
-    return f"Si {cond}, la velocidad es {entonces}"
+    cond = " y ".join(f"{NOMBRE_VISIBLE.get(v, v)} es {NOMBRE_VISIBLE.get(e, e)}" for v, e in si)
+    return f"Si {cond}, la velocidad es {NOMBRE_VISIBLE.get(entonces, entonces)}"
 
 
 class FuzzyController:

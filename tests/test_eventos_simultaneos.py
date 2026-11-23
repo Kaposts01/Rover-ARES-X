@@ -44,6 +44,7 @@ def _corrida(eventos, semilla, pasos, nivel=5):
     return {
         "resultados": resultados,
         "bateria_tras_eventos": bateria_tras_eventos,
+        "capacidad_bateria": float(p.capacidad_bateria),
         "avisos_tras_eventos": avisos_tras_eventos,
         "avisos": list(p.avisos),
         "motivos": [str(m) for m in p.bitacora().motivos],
@@ -111,7 +112,7 @@ def test_triple_ningun_evento_se_pierde_ni_se_aplica_dos_veces(semilla):
     assert r["avisos"].index("Sismo: grietas nuevas cerca del rover") \
         < r["avisos"].index("Meteorito: impacto en una zona de riesgo cercana")
     # batería: bateria_baja fija el valor y el meteorito resta su daño una sola vez, sin tick intermedio
-    assert r["bateria_tras_eventos"] == BATERIA_BAJA - DANO_METEORITO
+    assert r["bateria_tras_eventos"] == pytest.approx(BATERIA_BAJA / 100.0 * r["capacidad_bateria"] - DANO_METEORITO, abs=0.01)   # R24: % de la capacidad
     assert r["motivos"].count("REPLAN-SISMO") <= 1
 
 
@@ -120,7 +121,7 @@ def test_el_orden_de_los_eventos_importa_y_es_el_de_las_llamadas():
     p = Partida(semilla=3, nivel=5)
     for e in ["sismo", "meteorito", "bateria_baja"]:
         assert p.disparar_evento(e)["ok"] is True
-    assert float(p.rover.bateria) == BATERIA_BAJA
+    assert float(p.rover.bateria) == pytest.approx(BATERIA_BAJA / 100.0 * p.capacidad_bateria)   # R24: % de la capacidad
     assert p.avisos == ["Sismo: grietas nuevas cerca del rover", "Meteorito: impacto en una zona de riesgo cercana"]
 
 

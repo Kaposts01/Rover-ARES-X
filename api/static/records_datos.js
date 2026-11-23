@@ -1,6 +1,6 @@
 // Récords por semilla: textos y formatos puros (sin DOM), que se prueban con node.
-import { coma as comaFormato } from "./formato.js?v=r15";
-import { nombreModo, nombreEstado, Vehiculo, plural } from "./textos.js?v=r15";
+import { coma as comaFormato } from "./formato.js?v=r24";
+import { nombreModo, nombreEstado, Vehiculo, plural } from "./textos.js?v=r24";
 
 export const NIVELES = ["Muy fácil", "Fácil", "Medio", "Difícil", "Hardcore"];
 export const nombreNivel = (n) => NIVELES[Number(n) - 1] || String(n ?? "—");
@@ -78,3 +78,9 @@ export function configuracionDe(r) {
   };
 }
 export { Vehiculo };
+
+// R24: los récords con una fórmula de puntaje anterior no se comparan con los actuales (el servidor los manda aparte, en `anteriores`).
+export const TITULO_ANTERIORES = "Récords con la fórmula anterior (no comparables)";
+export const AYUDA_ANTERIORES = "Se calcularon con una fórmula de puntaje distinta de la actual, así que sus puntos no se pueden comparar con los del ranking.";
+export const anterioresDe = (resp) => (resp && Array.isArray(resp.anteriores) ? resp.anteriores.filter((r) => r && typeof r === "object") : []);
+export const tituloAnteriores = (n) => `${TITULO_ANTERIORES} · ${n}`;

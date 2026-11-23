@@ -1,10 +1,10 @@
 // Vista «Récords»: mejores marcas por semilla (y planeta y nivel), con filtros, y borrado con confirmación en la página.
-import { el, boton, campo, selector, crearCapa } from "./vx_ui.js?v=r15";
+import { el, boton, campo, selector, crearCapa } from "./vx_ui.js?v=r24";
 import {
   NIVELES, nombreNivel, nombreTamano, rotuloOrigen, AYUDA_ORIGEN, politicaDe, textoResultado, textoBateria, fechaLegible,
-  consultaFiltros, hayFiltros, TEXTO_VACIO, TEXTO_VACIO_FILTRADO, TEXTO_ERROR, textoBorrado, configuracionDe,
-} from "./records_datos.js?v=r15";
-import { Vehiculo, plural } from "./textos.js?v=r15";
+  consultaFiltros, hayFiltros, anterioresDe, tituloAnteriores, AYUDA_ANTERIORES, TEXTO_VACIO, TEXTO_VACIO_FILTRADO, TEXTO_ERROR, textoBorrado, configuracionDe,
+} from "./records_datos.js?v=r24";
+import { Vehiculo, plural } from "./textos.js?v=r24";
 
 // alJugar(config): empieza una misión con esa semilla y condiciones (lo resuelve app.js)
 export function crearRecords({ alJugar = null } = {}) {
@@ -39,9 +39,10 @@ export function crearRecords({ alJugar = null } = {}) {
   const resumen = el("div", "ayuda vx-resumen"); resumen.setAttribute("role", "status"); resumen.setAttribute("aria-live", "polite");
   const confirmacion = el("div", "vx-confirmar oculto"); confirmacion.setAttribute("role", "alertdialog");
   const tablaCaja = el("div", "vx-tabla-caja");
+  const cajaAnteriores = el("details", "vx-anteriores oculto");   // R24: plegada; no se mezcla con el ranking
   const leyenda = el("div", "ayuda");
   leyenda.textContent = "Puntaje de juego: el de la pantalla final. Los récords cuentan solo misiones con éxito: gana el mayor puntaje y, a igualdad, menos pasos. Las marcas manuales, las manuales con ayuda de la IA y las de la IA compiten por separado.";
-  capa.cuerpo.append(barra, sub, resumen, confirmacion, tablaCaja, leyenda);
+  capa.cuerpo.append(barra, sub, resumen, confirmacion, tablaCaja, cajaAnteriores, leyenda);
 
   function mensaje(texto, conReintento = false) {
     tablaCaja.replaceChildren();
@@ -67,14 +68,20 @@ export function crearRecords({ alJugar = null } = {}) {
 
   function pintar() {
     if (!ultimo) return;
+    pintarAnteriores();
     const filas = [...(verTodos ? ultimo.records : ultimo.mejores)];
     if (cOrden.value === "semilla") filas.sort((a, b) => (a.semilla - b.semilla) || String(a.planeta).localeCompare(String(b.planeta)) || (a.nivel - b.nivel));
     else if (cOrden.value === "reciente") filas.sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
     resumen.textContent = ultimo.total === 0 ? "" : `${plural(ultimo.total, "misión guardada", "misiones guardadas")} · ${verTodos ? `${plural(ultimo.filtrados, "intento", "intentos")} con estos filtros` : `${plural(ultimo.mejores.length, "mejor marca", "mejores marcas")} con estos filtros`}`;
     if (!filas.length) { mensaje(ultimo.total === 0 || !hayFiltros(filtros) ? TEXTO_VACIO : TEXTO_VACIO_FILTRADO); return; }
+    tablaCaja.replaceChildren(construirTabla(filas));
+  }
+
+  // Tabla de récords (la del ranking y la plegada de la fórmula anterior)
+  function construirTabla(filas, conFecha = verTodos) {
     const tabla = el("table", "lab-tabla vx-tabla");
     const cab = el("tr");
-    for (const t of ["Planeta", "Nivel", "Tamaño", "Semilla", "Vehículo", "Quién jugó", "Resultado", "Puntaje", "Pasos", "Batería", verTodos ? "Fecha" : "Éxitos / intentos", ""]) cab.append(el("th", "", t));
+    for (const t of ["Planeta", "Nivel", "Tamaño", "Semilla", "Vehículo", "Quién jugó", "Resultado", "Puntaje", "Pasos", "Batería", conFecha ? "Fecha" : "Éxitos / intentos", ""]) cab.append(el("th", "", t));
     const th = el("thead"); th.append(cab);
     const cuerpo = el("tbody");
     for (const r of filas) {
@@ -90,13 +97,25 @@ export function crearRecords({ alJugar = null } = {}) {
       const td = (t) => el("td", "", t);
       tr.append(td(r.planeta), td(nombreNivel(r.nivel)), td(nombreTamano(r.tamano).replace(/ \(.*/, "")), td(String(r.semilla)),
         td(Vehiculo(r.vehiculo)), quien, td(textoResultado(r)), td(String(r.puntaje)), td(String(r.pasos)), td(textoBateria(r)),
-        td(verTodos ? fechaLegible(r.fecha) : `${r.exitos} de ${r.intentos}`), ult);
+        td(conFecha ? fechaLegible(r.fecha) : `${r.exitos} de ${r.intentos}`), ult);
       cuerpo.append(tr);
     }
     tabla.append(th, cuerpo);
     const caja = el("div", "lab-scroll vx-scroll"); caja.append(tabla);
-    tablaCaja.replaceChildren(caja);
+    return caja;
   }
+
+  function pintarAnteriores() {
+    const viejos = anterioresDe(ultimo);
+    cajaAnteriores.classList.toggle("oculto", !viejos.length);
+    if (!viejos.length) return;
+    const abierta = cajaAnteriores.open;
+    const resumenTit = el("summary", "", tituloAnteriores(viejos.length));
+    resumenTit.title = AYUDA_ANTERIORES;
+    cajaAnteriores.replaceChildren(resumenTit, el("div", "ayuda", AYUDA_ANTERIORES), construirTabla(viejos, true));
+    cajaAnteriores.open = abierta;
+  }
+
 
   function pedirBorrado() {
     if (!ultimo || ultimo.total === 0) return;

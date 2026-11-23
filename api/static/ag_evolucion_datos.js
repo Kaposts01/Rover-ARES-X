@@ -14,8 +14,8 @@
 //
 // RESPALDO (mientras el motor no publique /ag/evolucion): desdeLaboratorio() convierte la respuesta de GET /ag del laboratorio
 // genético (generaciones con población de cromosomas = celdas de sitios) a la misma forma, con los sitios y las bases de /mapa.
-import { coma as comaFormato } from "./formato.js?v=r15";
-import { EVO } from "./textos.js?v=r15";
+import { coma as comaFormato } from "./formato.js?v=r24";
+import { EVO } from "./textos.js?v=r24";
 
 export const MAX_RUTAS_POR_GENERACION = 6;     // las mejores que se dibujan por generación (la población trae ~30)
 export const VELOCIDADES_EVO = [[0.5, "×0,5"], [1, "×1"], [2, "×2"], [4, "×4"]];
@@ -228,4 +228,18 @@ export function seriesEvolucion(evo) {
   const g = evo.generaciones;
   const par = (campo) => g.map((x, i) => [i, x[campo]]);
   return { mejor: par("mejor"), media: par("media"), diversidad: par("diversidad") };
+}
+
+// R24: convergencia del AG para «Gráficos de los modelos → AG»: mejor y promedio por generación.
+// Acepta el cuerpo de GET /ag/evolucion (generaciones[].n) o el de GET /ag (generaciones[].generacion); [] si no hay datos usables.
+export function serieConvergencia(datos) {
+  const gens = datos && typeof datos === "object" && Array.isArray(datos.generaciones) ? datos.generaciones : [];
+  const filas = [];
+  gens.forEach((g, i) => {
+    if (!g || typeof g !== "object") return;
+    const mejor = num(g.mejor), media = num(g.media);
+    if (mejor === null && media === null) return;
+    filas.push({ n: num(g.n) ?? num(g.generacion) ?? i, mejor, media });
+  });
+  return filas;
 }

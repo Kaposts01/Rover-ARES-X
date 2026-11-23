@@ -1,4 +1,4 @@
-import { coma as comaFormato } from "./formato.js?v=r15";
+import { coma as comaFormato } from "./formato.js?v=r24";
 // Textos y formatos de la interfaz: funciones puras, sin DOM, que se prueban con node (api/tests/test_textos_ui.py).
 // Aquí viven los nombres que ve el jugador; los valores que compara el código («automatico», «persecucion»...) no cambian.
 
@@ -45,6 +45,7 @@ export const NOMBRE_MOTIVO = {
   "V-BATERIA-0": "sin batería",
   "V-TEMPERATURA": "temperatura interna sobre la tolerancia",
   "T-SOBRE-TOLERANCIA": "temperatura interna sobre la tolerancia",
+  "T-ENFRIAR": "la temperatura interna se acercaba a la tolerancia",
   "V-DRON-CERCA": "dron enemigo cerca",
   "V-SEGURIDAD-BARRANCO": "barranco delante",
   "V-SEGURIDAD-OBSTACULO": "obstáculo delante",
@@ -69,6 +70,7 @@ export const NOMBRE_MOTIVO = {
   "D-FALLA-SENSOR": "sensor en falla",
   "D-SIN-ENLACE": "sin enlace con la base",
   "D-META-ALCANZADA": "meta alcanzada",
+  "FALTAN-OBJETIVOS": "faltan sitios por visitar",
   "D-PARTIDA-TERMINADA": "partida terminada",
   "REPLAN-RUTA-VACIA": "la ruta se terminó",
   "REPLAN-SIN-RUTA": "sin ruta válida",
@@ -253,7 +255,7 @@ export function avisoEvento(nombre, rotulo, r, vehiculoCelda, vehiculo = "rover"
 // ---------- acciones de un paso (ronda 23): lo que hizo el vehículo, en lenguaje claro ----------
 export const NOMBRE_ACCION = {
   avanzar: "avanzó", replanificar: "replanificó la ruta", esperar: "esperó", detener: "se detuvo", disparar: "disparó a un dron",
-  cazar: "persiguió a un dron", recargar: "recargó batería", fin: "terminó", error: "no pudo decidir",
+  cazar: "persiguió a un dron", recargar: "recargó batería", enfriar: "se detuvo a enfriar", fin: "terminó", error: "no pudo decidir",
 };
 export const nombreAccion = (a) => NOMBRE_ACCION[a] || String(a ?? "—").replace(/_/g, " ");
 
@@ -385,4 +387,27 @@ export const EDIT = {
   sinEntradas: "Mueve alguna entrada o consulta el difuso para calcular el efecto.",
   tablaAyuda: "El peso multiplica la fuerza de la regla. Una regla con peso 0 es como si estuviera apagada.",
   curvaOriginal: "línea discontinua: las reglas del planeta",
+};
+
+// R24: por qué falló una petición (fallo = {tipo:"red"|"http", status, motivo} que deja `llamar`). Sin conexión se dice así y se ofrece
+// reintentar; si el servidor respondió, se muestra SU motivo (p. ej. «sin enlace con la base»), no una suposición.
+export const TEXTO_SIN_CONEXION = "No hay conexión con el servidor. Comprueba que siga encendido y reintenta.";
+export const TEXTO_REINTENTAR = "Reintentar";
+export function textoSinRecomendacion(fallo) {
+  if (fallo && fallo.tipo === "red") return TEXTO_SIN_CONEXION;
+  const motivo = fallo && typeof fallo.motivo === "string" ? fallo.motivo.trim() : "";
+  if (motivo) return `Sin recomendación: ${motivo.replace(/\.$/, "")}.`;
+  return "Sin recomendación (el servidor no devolvió propuestas; comprueba que haya partida).";
+}
+
+// R24: lo que se dice de una comparación de políticas sale SIEMPRE de los datos (nº de semillas) y de rótulos legibles, nunca de
+// un número escrito a mano ni del identificador interno del escenario («jugable_dificil_neptuno»).
+export const numeroSemillas = (datos) => (datos && Array.isArray(datos.semillas) ? datos.semillas.length : null);
+export const textoSemillas = (datos) => { const n = numeroSemillas(datos); return n === null ? "semillas por variante" : `${plural(n, "semilla", "semillas")} por variante`; };
+export const pieBarrasPolitica = (datos) => `Barra: media. Línea blanca: ±1 desviación estándar${numeroSemillas(datos) === null ? "" : ` (${textoSemillas(datos)})`}.`;
+export const PIE_BARRAS_SIN_DATOS = "Barra: media. Línea blanca: ±1 desviación estándar (las semillas se indican al cargar la comparación).";
+// Nombre del escenario: el título del motor (`info.titulo`), si no el rótulo de la opción del selector; nunca el identificador
+export const tituloEscenario = (datos, rotulo = "") => {
+  const info = datos && (datos.info || (datos.escenarios_info || {})[datos.escenario]);
+  return (info && typeof info.titulo === "string" && info.titulo.trim()) || String(rotulo || "").trim() || "el escenario elegido";
 };

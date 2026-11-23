@@ -45,6 +45,7 @@ export const NOMBRE_MOTIVO = {
   "V-BATERIA-0": "sin batería",
   "V-TEMPERATURA": "temperatura interna sobre la tolerancia",
   "T-SOBRE-TOLERANCIA": "temperatura interna sobre la tolerancia",
+  "T-ENFRIAR": "la temperatura interna se acercaba a la tolerancia",
   "V-DRON-CERCA": "dron enemigo cerca",
   "V-SEGURIDAD-BARRANCO": "barranco delante",
   "V-SEGURIDAD-OBSTACULO": "obstáculo delante",
@@ -254,7 +255,7 @@ export function avisoEvento(nombre, rotulo, r, vehiculoCelda, vehiculo = "rover"
 // ---------- acciones de un paso (ronda 23): lo que hizo el vehículo, en lenguaje claro ----------
 export const NOMBRE_ACCION = {
   avanzar: "avanzó", replanificar: "replanificó la ruta", esperar: "esperó", detener: "se detuvo", disparar: "disparó a un dron",
-  cazar: "persiguió a un dron", recargar: "recargó batería", fin: "terminó", error: "no pudo decidir",
+  cazar: "persiguió a un dron", recargar: "recargó batería", enfriar: "se detuvo a enfriar", fin: "terminó", error: "no pudo decidir",
 };
 export const nombreAccion = (a) => NOMBRE_ACCION[a] || String(a ?? "—").replace(/_/g, " ");
 

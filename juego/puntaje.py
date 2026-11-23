@@ -15,6 +15,12 @@ cuestan más que lo que se gana por un sitio promedio (~45); 20 por paso sobre l
 """
 from __future__ import annotations
 
+# R24: versión de la fórmula. Se guarda en cada récord nuevo (`version_puntaje`): los puntajes de versiones distintas no son comparables.
+# Subirla cada vez que cambie la fórmula o lo que cuenta cada término. 1 (implícita) = fórmula con bono por veto (hasta R23);
+# 2 = R24: los «pasos sobre la tolerancia» son los de toda la partida (antes solo los seguidos de la última racha).
+# Un récord sin `version_puntaje` se considera de una versión anterior.
+VERSION_PUNTAJE = 2
+
 PESO_CIENCIA = 450.0
 BONO_MISION_CUMPLIDA = 300.0
 PESO_BATERIA = 125.0

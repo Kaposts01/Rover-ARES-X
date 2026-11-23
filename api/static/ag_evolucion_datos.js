@@ -229,3 +229,17 @@ export function seriesEvolucion(evo) {
   const par = (campo) => g.map((x, i) => [i, x[campo]]);
   return { mejor: par("mejor"), media: par("media"), diversidad: par("diversidad") };
 }
+
+// R24: convergencia del AG para «Gráficos de los modelos → AG»: mejor y promedio por generación.
+// Acepta el cuerpo de GET /ag/evolucion (generaciones[].n) o el de GET /ag (generaciones[].generacion); [] si no hay datos usables.
+export function serieConvergencia(datos) {
+  const gens = datos && typeof datos === "object" && Array.isArray(datos.generaciones) ? datos.generaciones : [];
+  const filas = [];
+  gens.forEach((g, i) => {
+    if (!g || typeof g !== "object") return;
+    const mejor = num(g.mejor), media = num(g.media);
+    if (mejor === null && media === null) return;
+    filas.push({ n: num(g.n) ?? num(g.generacion) ?? i, mejor, media });
+  });
+  return filas;
+}

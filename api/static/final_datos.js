@@ -1,5 +1,6 @@
 // Pantalla final: puntaje, estrellas y logros. Datos y funciones puras (sin DOM ni THREE). Se prueban con node.
 import { PLANETAS_VIAJE, AVISO_TERRENO } from "./viaje_datos.js?v=r15";
+import { limpiarAviso, nombreMotivo } from "./textos.js?v=r15";
 
 export { PLANETAS_VIAJE, AVISO_TERRENO };
 export const CLAVE_PREF = "ares.final";          // localStorage: casilla «Mostrar la pantalla final» (activa por defecto)
@@ -34,6 +35,35 @@ const num = (v) => (v == null || v === "" || !Number.isFinite(Number(v)) ? null 
 
 const fraccion = (v) => { const n = num(v); return n == null ? null : Math.min(1, Math.max(0, n)); };
 
+// R24: por qué terminó la misión. Manda el motor (`causa_final = {codigo, texto}`, null en éxito). Sin ese campo se usa, solo en una
+// misión que no terminó bien, lo último que dejó la bitácora: el motivo del último paso y, si no hay, el último aviso. Nada si no hay dato.
+const CODIGOS_SIN_CAUSA = new Set(["EXITO", "FRACASO", "SIN_RUTA", "MODO_SEGURO", "D-META-ALCANZADA", "D-PARTIDA-TERMINADA"]);
+export function causaFinal(estado) {
+  const e = estado && typeof estado === "object" ? estado : {};
+  const c = e.causa_final;
+  if (c && typeof c === "object" && typeof c.texto === "string" && c.texto.trim()) {
+    return { texto: limpiarAviso(c.texto.trim(), e.modo_planeta), codigo: typeof c.codigo === "string" ? c.codigo : null, fuente: "motor" };
+  }
+  if (e.estado === "EXITO" || typeof e.estado !== "string") return null;
+  const motivos = e.ultimo && Array.isArray(e.ultimo.motivos) ? e.ultimo.motivos.filter((m) => typeof m === "string" && m && !CODIGOS_SIN_CAUSA.has(m.split(":")[0])) : [];
+  if (motivos.length) {
+    const m = motivos[motivos.length - 1];
+    return { texto: limpiarAviso(nombreMotivo(m), e.modo_planeta), codigo: m.split(":")[0], fuente: "bitacora" };
+  }
+  const avisos = Array.isArray(e.avisos) ? e.avisos.filter((a) => typeof a === "string" && a.trim()) : [];
+  if (avisos.length) return { texto: limpiarAviso(avisos[avisos.length - 1].trim(), e.modo_planeta), codigo: null, fuente: "bitacora" };
+  return null;
+}
+// R24: éxito con daño térmico (`cumplida_con_dano = {pasos_sobre_tolerancia, texto}` o null): el texto del motor, para el aviso destacado
+export function avisoDano(estado) {
+  const d = estado && typeof estado === "object" ? estado.cumplida_con_dano : null;
+  if (!d || typeof d !== "object") return null;
+  const texto = typeof d.texto === "string" ? d.texto.trim() : "";
+  if (texto) return limpiarAviso(texto, estado.modo_planeta);
+  const n = num(d.pasos_sobre_tolerancia);
+  return n == null ? null : `Misión cumplida con daño térmico: ${n} ${n === 1 ? "paso" : "pasos"} sobre la tolerancia`;
+}
+
 // Resultado con los nombres del juego. Dato ausente = null (se muestra «—»), nunca un cero inventado.
 // `ciencia` es la ciencia recogida (0 a 1, según la ventana de tiempo de cada sitio) que publica el motor; NO es sitios ÷ totales.
 export function normalizarResultado(estado) {
@@ -67,6 +97,8 @@ export function normalizarResultado(estado) {
     distancia: num(e.distancia_recorrida),
     paso: num(e.paso),
     motivo_final: typeof e.estado === "string" ? e.estado : null,
+    causa: (causaFinal(e) || {}).texto || null,
+    aviso_dano: avisoDano(e),
   };
 }
 
@@ -126,9 +158,10 @@ export function detalleEstrellas(r) {
 }
 export function estrellas(r) { return detalleEstrellas(r).n; }
 
-export function tituloFinal(codigo) {
+// Con `conDano` (éxito con daño térmico) el título no celebra sin más
+export function tituloFinal(codigo, conDano = false) {
   switch (codigo) {
-    case "EXITO": return "¡Misión cumplida!";
+    case "EXITO": return conDano ? "Misión cumplida, con daño" : "¡Misión cumplida!";
     case "FRACASO": return "Misión fallida";
     case "MODO_SEGURO": return "Misión abortada (modo seguro)";
     case "SIN_RUTA": return "Misión abortada (sin ruta)";

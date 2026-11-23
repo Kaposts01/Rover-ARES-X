@@ -8,7 +8,7 @@ import * as adaptador from "/static/adaptador.js?v=r15";
 import { aplicarMoviles, reiniciarEventos } from "/static/moviles.js?v=r15";
 import { crearEvolucion } from "/static/evolucion3d.js?v=r15";
 import { crearEvolucionUI } from "/static/evolucion_ui.js?v=r15";
-import { adaptarEvolucion, desdeLaboratorio } from "/static/ag_evolucion_datos.js?v=r15";
+import { adaptarEvolucion, desdeLaboratorio, serieConvergencia } from "/static/ag_evolucion_datos.js?v=r15";
 import { tieneObservada, colorCelda, MODOS, AVISO_SIN_OBSERVACION } from "/static/incertidumbre_datos.js?v=r15";
 import { crearHolograma } from "/static/holo3d.js?v=r15";
 import { adaptarHolo, ROTULO_HOLO } from "/static/holo_datos.js?v=r15";
@@ -17,9 +17,10 @@ import { crearSonido } from "/static/sonido.js?v=r15";
 import { crearDefensa } from "/static/defensa.js?v=r15";
 import {
   EVO, reglasActivadas, vehiculoDe, Vehiculo, nombreModo, nombreTecnica, nombreEstado, nombreEstadoDron, nombresMotivos, nombreMotivo, limpiarAviso,
-  textoBateriaDifuso, resumenMeta, ayudaPuntaje, AYUDA_SITIOS_Y_CIENCIA, elVehiculo, plural, MARCA_EVENTO, celdasDeEvento, avisoEvento, ubicacionEvento,
+  textoBateriaDifuso, resumenMeta, ayudaPuntaje, AYUDA_SITIOS_Y_CIENCIA, elVehiculo, plural, MARCA_EVENTO, celdasDeEvento, avisoEvento, ubicacionEvento, textoSinRecomendacion, TEXTO_REINTENTAR,
 } from "/static/textos.js?v=r15";
 import { crearMarcasEvento } from "/static/marcas_evento.js?v=r15";
+import { causaFinal, avisoDano } from "/static/final_datos.js?v=r15";
 import { crearRecords } from "/static/records.js?v=r15";
 import { textoNuevoRecord } from "/static/records_datos.js?v=r15";
 import { esCampoDeTexto, atajoDeJuegoPermitido } from "/static/entrada_datos.js?v=r15";
@@ -73,18 +74,22 @@ function dibujarSeguro(nombre, fn) {
 }
 
 // Pedido al motor. Un 500 (error interno) abre el aviso con tres salidas, en vez de dejar la partida congelada.
+let ultimoFallo = null;   // R24: cómo falló la última petición: {tipo:"red"|"http", status, motivo}; null si salió bien
 async function llamar(metodo, ruta, cuerpo) {
+  ultimoFallo = null;
   const opciones = { method: metodo, headers: { "Content-Type": "application/json" } };
   if (cuerpo !== undefined) opciones.body = JSON.stringify(cuerpo);
   let respuesta;
   try {
     respuesta = await fetch(ruta, opciones);
   } catch (err) {
+    ultimoFallo = { tipo: "red", status: 0, motivo: "" };
     avisar("No hay conexión con el motor. Revisa que la API esté levantada.");
     return null;
   }
   const datos = await respuesta.json().catch(() => ({ motivo: "respuesta no válida" }));
   if (!respuesta.ok) {
+    ultimoFallo = { tipo: "http", status: respuesta.status, motivo: datos.motivo || "" };
     avisar(datos.motivo || `error ${respuesta.status}`);
     if (respuesta.status === 500) ofrecerErrorMotor(datos.motivo || "error interno", () => llamar(metodo, ruta, cuerpo));
     return null;
@@ -1626,7 +1631,14 @@ async function consultarRecomendacion() {
   const datos = await deps_recomendacion();
   if (epoca !== recomendacionEpoca) return;   // el rover ya se movió: esta respuesta es de otra celda
   if (!datos || !datos.propuestas) {
-    lista.appendChild(Object.assign(document.createElement("li"), { textContent: "Sin recomendación (revisa que haya partida y modo manual)." }));
+    const fallo = ultimoFallo;
+    const li = Object.assign(document.createElement("li"), { textContent: textoSinRecomendacion(fallo) });
+    if (fallo && fallo.tipo === "red") {
+      const b = Object.assign(document.createElement("button"), { type: "button", className: "secundario", textContent: TEXTO_REINTENTAR });
+      b.addEventListener("click", consultarRecomendacion);
+      li.append(" ", b);
+    }
+    lista.appendChild(li);
     return;
   }
   if (Array.isArray(datos.posicion)) lista.appendChild(Object.assign(document.createElement("li"), { textContent: `Para la celda (${datos.posicion.join(", ")})` }));
@@ -2689,7 +2701,7 @@ function reiniciarEstadoDerivado() {
   document.getElementById("hist-cuerpo").replaceChildren();
   document.getElementById("hist-total").textContent = "";
   tiraPasos = []; pintarTira();
-  filasGraficos = []; cursorGrafico = null; geometriaGrafico = null;
+  filasGraficos = []; filasConvergenciaAG = []; claveConvergenciaAG = null; mensajeGrafico = "Sin datos todavía: pulsa Paso o Reproducir."; cursorGrafico = null; geometriaGrafico = null;
   try { dibujarGrafico(); } catch (e) { /* panel plegado */ }
   recomendacionEpoca += 1;
   document.getElementById("rec-lista").replaceChildren(Object.assign(document.createElement("li"), { textContent: TEXTO_REC_VACIO }));
@@ -2981,6 +2993,9 @@ function mostrarMeta(codigo, cadena = null) {
     li.textContent = `${nombre}: ${valor}`;
     return li;
   }));
+  const causa = causaFinal(estado), dano = avisoDano(estado);   // R24: la meta también dice por qué terminó y si hubo daño
+  if (dano) { const li = document.createElement("li"); li.className = "meta-aviso-dano"; li.textContent = dano; resumenLista.prepend(li); }
+  if (causa && estado.estado !== "EXITO") { const li = document.createElement("li"); li.className = "meta-causa"; li.textContent = `Causa: ${causa.texto}`; resumenLista.appendChild(li); }
   const rec = textoNuevoRecord(ultimoRecord);
   if (rec) { const li = document.createElement("li"); li.textContent = `${rec.nuevo ? "★ " : ""}${rec.titulo}`; if (rec.nuevo) li.className = "nuevo-record"; li.title = rec.detalle; resumenLista.appendChild(li); }
   document.getElementById("meta-puntaje-ayuda").textContent = `${ayudaPuntaje(estado && estado.puntaje_formula)} ${AYUDA_SITIOS_Y_CIENCIA}`;
@@ -2995,7 +3010,7 @@ function mostrarMeta(codigo, cadena = null) {
   }
   document.getElementById("meta-titulo").textContent = cadena
     ? "Cadena automática terminada"
-    : codigo === "EXITO" ? "¡Meta alcanzada!" : `Misión terminada: ${nombreEstado(codigo)}`;
+    : codigo === "EXITO" ? (dano ? "Meta alcanzada, con daño" : "¡Meta alcanzada!") : `Misión terminada: ${nombreEstado(codigo)}`;
   metaMapa = "repetir";
   metaNivel = estado.nivel;
   pintarMetaElecciones();
@@ -3522,11 +3537,19 @@ const SERIES = {
   difuso: { prob: false, decimales: 3, escala: "fija", lineas: [
     { clave: "velocidad", nombre: "velocidad", color: "#6ee7a8" },
   ] },
-  ag: { prob: false, decimales: 2, escala: "auto", lineas: [
-    { clave: "fitness", nombre: "fitness", color: "#c39bff" },
+  // R24: la pestaña AG muestra la convergencia real del algoritmo (mejor y promedio del fitness por generación), no el fitness por paso
+  // (que solo existe en modo AG y dejaba la gráfica vacía en el resto). Sale de GET /ag/evolucion, o de GET /ag como respaldo.
+  ag: { prob: false, decimales: 2, escala: "auto", eje: "generación", lineas: [
+    { clave: "mejor", nombre: "mejor de la generación", color: "#c39bff" },
+    { clave: "media", nombre: "promedio de la población", color: "#6ee7a8" },
   ] },
 };
 let filasGraficos = [];          // filas del historial sin filtrar
+let filasConvergenciaAG = [];    // R24: una fila por generación del AG ({n, mejor, media})
+let claveConvergenciaAG = null;  // de qué partida y plan son esas filas (para no pedirlas en cada paso)
+let mensajeGrafico = "Sin datos todavía: pulsa Paso o Reproducir.";
+const filasDeLaSerie = () => (serieGrafico === "ag" ? filasConvergenciaAG : filasGraficos);
+const rotuloEje = () => SERIES[serieGrafico].eje || "paso";
 let serieGrafico = "rna";        // pestaña activa
 const ocultas = new Set();       // claves de líneas ocultas con la leyenda
 let cursorGrafico = null;        // fila bajo el ratón
@@ -3545,7 +3568,19 @@ async function refrescarGraficos() {
   const serie = await llamar("GET", "/serie");
   if (!serie) return;
   filasGraficos = serie.filas.map((f) => ({ ...f, p_libre: f.p_libre ?? null, p_obstaculo: f.p_obstaculo ?? null }));
+  await refrescarConvergenciaAG();
   dibujarGrafico();
+}
+// R24: la convergencia del AG se calcula al crear el plan: se pide una vez por partida y plan (cambia si hay replanteos)
+async function refrescarConvergenciaAG() {
+  if (serieGrafico !== "ag" || !estado || estado.sin_partida) return;
+  const clave = `${estado.semilla}:${estado.nivel}:${estado.replanes ?? 0}:${estado.planeta ?? ""}`;
+  if (clave === claveConvergenciaAG) return;
+  let r = await pedirSinAviso("/ag/evolucion");
+  if (!r.ok || !serieConvergencia(r.cuerpo).length) r = await pedirSinAviso("/ag");   // respaldo: el laboratorio genético
+  filasConvergenciaAG = r.ok ? serieConvergencia(r.cuerpo) : [];
+  mensajeGrafico = filasConvergenciaAG.length ? "" : "Esta partida no tiene una evolución del AG que mostrar.";
+  claveConvergenciaAG = filasConvergenciaAG.length || r.status === 404 ? clave : null;   // un fallo de red se reintenta
 }
 
 function dibujarGrafico() {
@@ -3565,17 +3600,18 @@ function dibujarGrafico() {
   const x0 = 46, x1 = ancho - 12, y0 = 10, y1 = alto - 24;
   ctx.font = "12px 'Segoe UI', system-ui, sans-serif";
 
-  if (!filasGraficos.length) {
+  const datosSerie = filasDeLaSerie();
+  if (!datosSerie.length) {
     ctx.fillStyle = "#98a4bb";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText("Sin datos todavía: pulsa Paso o Reproducir.", ancho / 2, alto / 2);
+    ctx.fillText(serieGrafico === "ag" ? (mensajeGrafico || "Calculando la evolución del AG...") : "Sin datos todavía: pulsa Paso o Reproducir.", ancho / 2, alto / 2);
     geometriaGrafico = null;
     return;
   }
 
-  const filas = filasGraficos.filter((f) => lineas.some((l) => f[l.clave] != null));
-  const ns = filasGraficos.map((f) => f.n);
+  const filas = datosSerie.filter((f) => lineas.some((l) => f[l.clave] != null));
+  const ns = datosSerie.map((f) => f.n);
   const nMin = Math.min(...ns);
   const nMax = Math.max(...ns);
   let yMin = 0;
@@ -3611,9 +3647,9 @@ function dibujarGrafico() {
   // Eje X: primer y último paso
   ctx.textBaseline = "top";
   ctx.textAlign = "left";
-  ctx.fillText(`paso ${nMin}`, x0, y1 + 8);
+  ctx.fillText(`${rotuloEje()} ${nMin}`, x0, y1 + 8);
   ctx.textAlign = "right";
-  ctx.fillText(`paso ${nMax}`, x1, y1 + 8);
+  ctx.fillText(`${rotuloEje()} ${nMax}`, x1, y1 + 8);
 
   // Series: un trazo luminoso por línea; los huecos (valor nulo) cortan el trazo
   for (const l of lineas) {
@@ -3704,6 +3740,7 @@ document.querySelectorAll(".tab[data-serie]").forEach((boton) => {
     ocultarTip();
     renderLeyenda();
     dibujarGrafico();
+    if (serieGrafico === "ag") refrescarConvergenciaAG().then(dibujarGrafico);
   });
 });
 const lienzoGrafico = document.getElementById("grafico");
@@ -3725,7 +3762,7 @@ lienzoGrafico.addEventListener("mousemove", (ev) => {
   const partes = g.lineas
     .filter((l) => mejor[l.clave] != null)
     .map((l) => `${l.nombre} ${formatoValor(mejor[l.clave])}`);
-  tip.textContent = `paso ${mejor.n} · ${mejor.modo} · ${partes.join(" · ") || "sin valores"}`;
+  tip.textContent = `${rotuloEje()} ${mejor.n}${mejor.modo ? ` · ${mejor.modo}` : ""} · ${partes.join(" · ") || "sin valores"}`;
 });
 lienzoGrafico.addEventListener("mouseleave", () => {
   cursorGrafico = null;

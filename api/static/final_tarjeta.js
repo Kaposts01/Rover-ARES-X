@@ -33,7 +33,9 @@ export function crearFinal({ contenedor, alContinuar = null, alCerrar = null, al
   const titulos = el("div");
   const titulo = el("h2", "fn-titulo"); titulo.id = "fn-titulo";
   const subtitulo = el("p", "fn-subtitulo");
-  titulos.append(el("div", "fn-kicker", "ARES-X · informe de misión"), titulo, subtitulo);
+  const avisoDanoEl = el("p", "fn-aviso-dano oculto"); avisoDanoEl.setAttribute("role", "status");   // R24: éxito con daño térmico
+  const causaEl = el("p", "fn-causa oculto");                                                          // R24: por qué terminó mal
+  titulos.append(el("div", "fn-kicker", "ARES-X · informe de misión"), titulo, avisoDanoEl, subtitulo, causaEl);
   cabecera.append(titulos);
 
   const estrellasEl = el("div", "fn-estrellas"); estrellasEl.setAttribute("role", "img");
@@ -184,7 +186,9 @@ export function crearFinal({ contenedor, alContinuar = null, alCerrar = null, al
     try { if (!foco) foco = document.activeElement; } catch (e) { foco = null; }
     const reducido = reducidoAhora();
     pararAnimaciones();
-    titulo.textContent = tituloFinal(r.codigo);
+    titulo.textContent = tituloFinal(r.codigo, !!r.aviso_dano);
+    avisoDanoEl.textContent = r.aviso_dano || ""; avisoDanoEl.classList.toggle("oculto", !r.aviso_dano);
+    causaEl.textContent = r.causa ? `Causa: ${r.causa}` : ""; causaEl.classList.toggle("oculto", !r.causa || r.codigo === "EXITO");
     subtitulo.textContent = [r.planeta || "—", r.modo ? Vehiculo(r.modo) : "—", nombreEstado(r.motivo_final || r.codigo || "—")].join(" · ");
     const { n, texto: textoEstrellas } = detalleEstrellas(r);
     pintarEstrellas(n);

@@ -49,7 +49,7 @@ PASOS_FALLA_SENSOR = 3
 PASOS_SIN_ENLACE = 4                    # pasos que dura un corte de enlace (ev3-d48 A, ARX-30b)
 PROB_ORDEN_PERDIDA = 0.5                # en manual, probabilidad de perder una orden de /mover durante el corte (ev3-d48 A)
 ENLACE_PROB_POR_NIVEL = {1: 0.002, 2: 0.003, 3: 0.004, 4: 0.005, 5: 0.006}   # corte espontáneo por paso (supuesto de simulación)
-BATERIA_BAJA = 15.0
+BATERIA_BAJA = 15.0                     # R24: el evento «batería baja» deja ESTE PORCENTAJE de la capacidad (antes unidades del motor)
 
 # ARX-28c (ev3-d54 A): resbalón por velocidad en pendiente, solo con la bandera fisica_velocidad (escenario exigente).
 # Constantes CONGELADAS por ev3-d69 A: no se ajustan tras ver cifras; la sensibilidad se publica aparte (rejilla 3x2).
@@ -790,6 +790,9 @@ class Partida:
         self.termico = termico.Termico(planeta)
         self._termico_activo = bool(garantia) and self.termico.activo     # planeta sin modelo: inactivo, sin ValueError
         self._en_paso_juego = False                                       # ev3-d88 B: ver _paso_de_juego
+        self.motivo_recarga = None                                        # R24: por qué se paró a recargar la última vez
+        self._enfriando = False                                           # R24: en pausa de enfriamiento (supervisor térmico)
+        self.pausas_enfriamiento = 0                                      # R24: pasos de pausa de enfriamiento en la partida
         self._entrada_difuso = None                                       # R23: lo último que recibió el difuso en un paso
         self._en_sugerencia = False                                       # R23: sugerencia() ve lo mismo que el paso real
         # R23 (AG evoluciona el difuso): parámetros del planeta, evolucionados fuera de línea (juego/difuso_planetas.json)
@@ -867,7 +870,8 @@ class Partida:
 
     @property
     def pasos_sobre_tolerancia(self) -> int:
-        return int(self.termico.pasos_sobre_tolerancia)
+        """R24: pasos sobre la tolerancia en toda la partida (antes: los seguidos, que volvían a 0 al bajar y subestimaban el castigo)."""
+        return int(self.termico.pasos_sobre_total)
 
     @property
     def ruta(self) -> list:
@@ -929,8 +933,8 @@ class Partida:
         # ev3-d88 B: solo durante el paso de juego se usa la T_int; el laboratorio /difuso responde con la temperatura que se pide
         inclinacion_real = inclinacion
         if self._en_paso_juego or self._en_sugerencia:
-            if termico.ABORTO_TERMICO_ACTIVO and self._termico_activo and self._en_paso_juego:
-                temperatura = self.termico.t_int
+            if self._termico_activo:
+                temperatura = self.termico.t_int     # R24: el difuso ve la T_int real (antes solo con el aborto encendido: veía 0 °C)
             if self.mecanicas.activa:
                 inclinacion = self._inclinacion_con_hielo(inclinacion)   # R23: el hielo se ve como pendiente
                 # R23: el universo del difuso es 0 a 100: recibe el porcentaje de la capacidad, no las unidades del motor
@@ -938,7 +942,7 @@ class Partida:
         if self._en_paso_juego:
             self._entrada_difuso = {"distancia": float(distancia), "bateria": float(bateria),
                                     "inclinacion": float(inclinacion), "temperatura": float(temperatura)}
-        if self._en_paso_juego and self._termico_activo:
+        if (self._en_paso_juego or self._en_sugerencia) and self._termico_activo:
             self.mision._ultima_temperatura = float(temperatura)   # solo registro: la T que usó el paso
         res = FuzzyController.inferir(self.mision.difuso, distancia, bateria, inclinacion, temperatura)
         if self._precaucion_ant and (self._en_paso_juego or self._en_sugerencia):
@@ -1385,6 +1389,10 @@ class Partida:
     def _avanzar_modo_sin_planeta(self, modo: str, veto: bool = True) -> dict:
         if self._recargando > 0:
             return self._paso_recarga()
+        if veto:
+            pausa = self._supervisar_temperatura()      # R24: el supervisor térmico también cuida los modos sueltos con veto
+            if pausa is not None:
+                return pausa
         if self._caza_con_bfs():
             # ARX-75: sitios hechos y drones obligatorios vivos: la caza la mueve el BFS, no la técnica
             self._seguir_caza()
@@ -1438,6 +1446,22 @@ class Partida:
             self._ultima_estacion = pos
             if self.rover.bateria < self.bateria_max * self.umbral_recarga and self._conviene_recargar():
                 self._recargando = RECARGA_PASOS
+                self._anotar_motivo_recarga()
+
+    def _anotar_motivo_recarga(self) -> None:
+        """R24: por qué se para a recargar (el evaluador vio 3 pasos de recarga con la batería en el 70 % y preguntó si era intencional).
+        Es la regla de reserva de `_conviene_recargar`: la batería no cubre lo que falta de la misión con el margen de desvío. Se anota
+        en `motivo_recarga`, en los avisos y en el panel de la IA (`/ia/paso`, supervisor.detalle)."""
+        capacidad = float(self.capacidad_bateria or 100.0)
+        restante = self._coste_restante()
+        necesario = restante * self.factor_desvio + MARGEN_ENERGIA
+        pct, nec_pct = 100.0 * float(self.rover.bateria) / capacidad, 100.0 * necesario / capacidad
+        fmt = lambda v: f"{v:.0f}"
+        texto = (f"Recarga planificada: quedan {fmt(pct)} % de batería, y lo que falta de la misión (unas {int(round(restante))} celdas, "
+                 f"con el margen de desvío) pide {fmt(nec_pct)} %")
+        self.motivo_recarga = {"paso": int(self.mision.paso), "bateria_pct": round(pct, 1), "necesario_pct": round(nec_pct, 1),
+                               "celdas_restantes": int(round(restante)), "texto": texto}
+        self._avisar(texto)
 
     def _coste_restante(self) -> float:
         """R23: pasos que faltan para terminar la misión desde la posición actual: los sitios pendientes (en el orden del
@@ -1600,6 +1624,9 @@ class Partida:
         self._revisar_energia_plan()
         self._anticipar()
         self._ir_a_estacion_si_falta_bateria()
+        pausa = self._supervisar_temperatura()      # R24: pausa de enfriamiento a la sombra (planetas calientes)
+        if pausa is not None:
+            return pausa
         if self._ruta_inconsistente():
             # corrección defensiva: se replanifica desde la posición real antes de decidir
             m._planear()
@@ -1796,10 +1823,16 @@ class Partida:
     def _exigidos_cumplidos(self) -> bool:
         return self.exigidos() <= {tuple(c) for c in self.mision.visitados}
 
+    def reloj_mision(self) -> int:
+        """R24: tiempo de misión en pasos para las ventanas de los sitios: los pasos de partida menos las pausas de enfriamiento.
+        Decisión de juego: el calor no debe costar además la ciencia por llegar fuera de ventana (ya cuesta pasos y puntaje de
+        eficiencia). El número de paso de la bitácora y del estado sigue contando todas las pausas."""
+        return int(self.mision.paso) - int(self.pausas_enfriamiento)
+
     def _registrar_visitas(self) -> None:
         """Anota el paso de la primera visita de cada sitio (solo registro; sirve a la ventana de tiempo y a la ciencia)."""
         for c in self.mision.visitados:
-            self.visitas.setdefault(tuple(c), int(self.mision.paso))
+            self.visitas.setdefault(tuple(c), self.reloj_mision())
 
     def ciencia(self) -> dict:
         """Ciencia recogida: valor de cada sitio visitado por la calidad de su ventana (1,0 dentro, CALIDAD_FUERA fuera)."""
@@ -1839,7 +1872,7 @@ class Partida:
         self.factor_plan = max(self.factor_plan_base, self._gasto_ema * MARGEN_FACTOR_PLAN)   # el gasto real manda
         return planificacion.Problema(origen, refugio, sitios, self.estaciones, self.rover.bateria, self.capacidad_bateria,
                                       planificacion.Distancias.de(mascara), self.factor_plan,
-                                      reserva_extra=self._reserva_caza() * float(caza), t0=int(m.paso),
+                                      reserva_extra=self._reserva_caza() * float(caza), t0=self.reloj_mision(),
                                       margen_escape=MARGEN_ESCAPE_PLAN * float(self.capacidad_bateria))
 
     def _cromosoma_de_wp(self, prob):
@@ -2484,16 +2517,16 @@ class Partida:
         if self.rover.bateria <= 0 and self.estado not in ESTADOS_TERMINALES:
             self.mision.estado = "FRACASO"
 
-    def _tick_termico(self) -> None:
+    def _tick_termico(self, pausa: bool = False) -> None:
         """ARX-83a: actualiza T_int y, con la bandera encendida, aborta con MODO_SEGURO y V-TEMPERATURA tras más de
         PASOS_MAXIMOS_SOBRE_TOLERANCIA pasos seguidos sobre la tolerancia."""
         if not self._termico_activo or self.estado in ESTADOS_TERMINALES:
             return
-        self.termico.paso(termico.es_sombra(self.mundo, self.rover.posicion))
+        self.termico.paso(termico.es_sombra(self.mundo, self.rover.posicion), pausa=pausa)
         if self.termico.pasos_sobre_tolerancia == termico.PASOS_MAXIMOS_SOBRE_TOLERANCIA + 1:
-            # ev3-d88 B, opción A: exceso sostenido, solo aviso con código y bitácora (sin MODO_SEGURO)
-            self._avisar(f"T-SOBRE-TOLERANCIA: {self.t_int:.0f} °C interna, más de "
-                         f"{termico.PASOS_MAXIMOS_SOBRE_TOLERANCIA} pasos sobre {self.termico.tolerancia:.0f} °C")
+            # ev3-d88 B, opción A: exceso sostenido, solo aviso (sin MODO_SEGURO); R24: texto claro, sin código interno
+            self._avisar(f"Temperatura interna de {self.t_int:.0f} °C: más de "
+                         f"{termico.PASOS_MAXIMOS_SOBRE_TOLERANCIA} pasos seguidos sobre la tolerancia de {self.termico.tolerancia:.0f} °C")
             self.mision._registrar("temperatura", 0.0, ["T-SOBRE-TOLERANCIA"], {}, None)
         if termico.ABORTO_TERMICO_ACTIVO and self.termico.debe_abortar:
             m = self.mision
@@ -2502,6 +2535,43 @@ class Partida:
             m._registrar("modo_seguro", 0.0, ["V-TEMPERATURA"], {}, None)
             self._avisar(f"Aborto térmico: {self.t_int:.0f} °C interna, más de "
                          f"{termico.PASOS_MAXIMOS_SOBRE_TOLERANCIA} pasos sobre {self.termico.tolerancia:.0f} °C")
+
+    # ---------- R24: supervisor térmico (pausa de enfriamiento) ----------
+    def _supervisar_temperatura(self):
+        """R24: antes de decidir el paso, en un planeta caliente (Mercurio, Venus): si avanzar un paso más llevaría la T_int a menos
+        de `MARGEN_TOLERANCIA` de la tolerancia, el rover se detiene a enfriar (parasol y radiadores desplegados) hasta bajar de
+        `T_REANUDAR`. Es la única forma de enfriar al sol: ir más lento no baja la T_int (el sol calienta lo mismo por paso) y la
+        sombra de las rocas es escasa en una ruta larga. Devuelve el resultado del paso si hizo pausa, o None (sigue el paso normal)."""
+        t = self.termico
+        if not (self._termico_activo and t.caliente) or self.estado in ESTADOS_TERMINALES:
+            return None
+        pos = tuple(int(v) for v in self.rover.posicion)
+        if pos == tuple(int(v) for v in self.mundo.refugio) and not self.mision._quedan_sitios():
+            return None                                    # llegó al final: no se retrasa el cierre
+        if self._enfriando:
+            if t.t_int > termico.T_REANUDAR:
+                return self._paso_enfriar()
+            self._enfriando = False
+            self._avisar(f"Fin de la pausa de enfriamiento: {t.t_int:.0f} °C internos, se reanuda la misión")
+            return None
+        if t.t_int + t.tasa_al_sol() >= t.tolerancia - termico.MARGEN_TOLERANCIA:
+            self._enfriando = True
+            self._avisar(f"Pausa de enfriamiento: {t.t_int:.0f} °C internos (tolerancia {t.tolerancia:.0f} °C); "
+                         f"el rover se detiene hasta bajar de {termico.T_REANUDAR:.0f} °C")
+            return self._paso_enfriar()
+        return None
+
+    def _paso_enfriar(self) -> dict:
+        """Un paso quieto con los radiadores desplegados: no consume batería (supuesto) y T_int cae hacia `T_PAUSA_EQUILIBRIO`.
+        Queda en la bitácora como acción «enfriar»."""
+        m = self.mision
+        m.paso += 1
+        self.pausas_enfriamiento += 1
+        self._tick_termico(pausa=True)
+        m.log.registrar(paso=m.paso, estado=m.estado, posicion=str(self.rover.posicion),
+                        bateria=round(self.rover.bateria, 2), accion="enfriar", velocidad=0.0,
+                        p_barranco=None, p_obstaculo=None, reglas="", motivos="T-ENFRIAR")
+        return {**self.sugerencia(), **self._posicion_estado()}
 
     # ---------- eventos ----------
     @_cronometrado
@@ -2776,8 +2846,61 @@ class Partida:
         return {"ok": True, "detalle": f"falla de sensor: la IA se detiene {PASOS_FALLA_SENSOR} pasos"}
 
     def _evento_bateria_baja(self) -> dict:
-        self.rover.bateria = BATERIA_BAJA
-        return {"ok": True, "detalle": f"batería fijada en {BATERIA_BAJA}"}
+        # R24: el panel muestra la batería en % de la capacidad; antes se fijaban 15 unidades del motor y el panel decía 4,6 %
+        capacidad = float(getattr(self, "capacidad_bateria", 100.0) or 100.0)
+        self.rover.bateria = BATERIA_BAJA / 100.0 * capacidad
+        pct = f"{BATERIA_BAJA:.1f}".replace(".", ",")
+        return {"ok": True, "detalle": f"batería fijada en {pct} % de la capacidad"}
+
+    # ---------- R24: por qué terminó la misión ----------
+    _FRACASOS_CONOCIDOS = (("Faltan drones", "DRONES_PENDIENTES"), ("Sin plan posible", "SIN_PLAN"), ("Misión detenida", "SIN_PLAN"),
+                           ("Batería insuficiente", "BATERIA_INSUFICIENTE"), ("Sin ruta a los sitios", "SIN_RUTA"))
+    _TEXTO_MODO_SEGURO = {"V-SENSOR-NAN": "un sensor falló y el supervisor puso al vehículo en modo seguro",
+                          "V-TEMPERATURA": "la temperatura interna superó la tolerancia el máximo de pasos seguidos",
+                          "V-BATERIA-0": "la batería llegó a cero"}
+
+    def causa_final(self):
+        """R24: `{codigo, texto}` con la causa clara de que la misión no se cumpliera, o None si se cumplió o sigue en curso. El texto
+        sale en español para el usuario (la pantalla final, el informe y la comparación lo muestran tal cual). Códigos: BATERIA_AGOTADA,
+        CAIDA_BARRANCO, MODO_SEGURO, SIN_RUTA, DRONES_PENDIENTES, SIN_PLAN, BATERIA_INSUFICIENTE, FRACASO (sin causa registrada)."""
+        m = self.mision
+        if m.estado not in ESTADOS_TERMINALES or m.estado == "EXITO":
+            return None
+        pos = tuple(int(v) for v in self.rover.posicion)
+        if self.mundo.tipo[pos] == BARRANCO:
+            return {"codigo": "CAIDA_BARRANCO", "texto": f"Cayó a un barranco en fila {pos[0]}, columna {pos[1]}"}
+        if m.estado == "MODO_SEGURO":
+            motivos = next((str(f.get("motivos") or "") for f in reversed(m.log.filas) if f.get("accion") == "modo_seguro"), "")
+            por = next((t for k, t in self._TEXTO_MODO_SEGURO.items() if k in motivos), "el supervisor detectó una condición insegura")
+            return {"codigo": "MODO_SEGURO", "texto": f"Modo seguro en el paso {int(m.paso)}: {por}"}
+        if m.estado == "SIN_RUTA":
+            faltan = [c for c in self.mundo.sitios if tuple(c) not in {tuple(v) for v in m.visitados}]
+            destino = (f"los {len(faltan)} sitios que faltaban" if len(faltan) > 1 else "el sitio que faltaba") if faltan else "el refugio"
+            return {"codigo": "SIN_RUTA", "texto": f"Sin ruta posible hacia {destino} con el mapa conocido (paso {int(m.paso)})"}
+        if self.rover.bateria <= 0:
+            bases = [tuple(int(v) for v in e) for e in self.estaciones] or [tuple(int(v) for v in self.mundo.refugio)]
+            d = min(_cheb(pos, b) for b in bases)
+            if d == 0:
+                lejos = "en una base de recarga" if self.estaciones else "en el refugio"
+            else:
+                lejos = f"a {d} {'celda' if d == 1 else 'celdas'} " + ("de la base más cercana" if self.estaciones else "del refugio")
+            return {"codigo": "BATERIA_AGOTADA", "texto": f"Se agotó la batería en el paso {int(m.paso)}, {lejos}"}
+        for aviso in reversed(self.avisos):
+            for prefijo, codigo in self._FRACASOS_CONOCIDOS:
+                if aviso.startswith(prefijo):
+                    return {"codigo": codigo, "texto": aviso}
+        return {"codigo": "FRACASO", "texto": f"La misión terminó en fracaso en el paso {int(m.paso)} sin una causa registrada"}
+
+    def cumplida_con_dano(self):
+        """R24: aviso para no celebrar sin explicar: misión cumplida, pero con pasos sobre la tolerancia térmica. `{pasos_sobre_tolerancia,
+        texto}` o None. La regla de victoria no cambia: solo se informa (el puntaje ya castiga 20 por paso)."""
+        from juego import puntaje as _puntaje
+        n = int(self.pasos_sobre_tolerancia)
+        if self.mision.estado != "EXITO" or n <= 0:
+            return None
+        return {"pasos_sobre_tolerancia": n,
+                "texto": f"Misión cumplida, pero la temperatura interna estuvo {n} {'paso' if n == 1 else 'pasos'} sobre la tolerancia "
+                         f"de {self.termico.tolerancia:.0f} °C: el equipo se dañó y el puntaje lo descuenta ({int(_puntaje.CASTIGO_PASO_SOBRE_TOLERANCIA * n)} puntos)"}
 
     # ---------- puntaje (R23b: una sola fórmula, en juego/puntaje.py) ----------
     def ciencia_publica(self) -> dict:

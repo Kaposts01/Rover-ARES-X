@@ -271,7 +271,9 @@ def test_estructura_inesperada_y_registros_rotos(datos):
 
 
 def test_borrar_y_sin_archivo(cli, datos):
-    assert cli.get("/records").json() == {"total": 0, "filtrados": 0, "mejores": [], "records": [], "planetas": [], "niveles": []}
+    # R24: la respuesta trae además la versión del puntaje y los récords de fórmulas anteriores aparte
+    assert cli.get("/records").json() == {"total": 0, "filtrados": 0, "mejores": [], "records": [], "planetas": [], "niveles": [],
+                                          "version_puntaje": records.VERSION_PUNTAJE, "anteriores": [], "total_anteriores": 0}
     records.registrar(_reg())
     records.registrar(_reg(semilla=8))
     assert cli.delete("/records").json() == {"borrados": 2}

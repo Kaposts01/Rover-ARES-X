@@ -94,4 +94,5 @@ El mapa grande arranca con 1,49 veces la batería del pequeño, porque su ruta e
 - `docs/AVANCES_2026-11-22.md`: qué cambió el 21 y 22/11 (rediseño, ARX-94f, auditoría y pedidos), cómo probarlo y qué queda pendiente.
 - `docs/planes/medicion_94f.md`: atribución de las pruebas en rojo de ARX-94 y corrección del rendimiento en el escenario exigente.
 - `docs/planes/auditoria_2026-11-22.md`: comparación con el ARES-X de ejemplo, defectos encontrados y su estado.
+- `docs/figuras/`: matriz de confusión y ablación (`viz.py`, se generan con `python scripts/generar_figuras.py`); leyenda y texto alternativo en `docs/figuras/LEYENDA.md`. Son anteriores a la regeneración del 22/11 (mundo v2): muestran la versión de origen en su pie y hay que volver a generarlas para que coincidan con las cifras actuales.
 - `ARES_X_entregable.ipynb`: notebook de la entrega (se regenera con `python construir_notebook.py`).

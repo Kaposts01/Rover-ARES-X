@@ -1,6 +1,6 @@
 # Auditoría del 22/11: nuestro ARES-X frente al ARES-X de ejemplo
 
-Comparación de este repositorio con la implementación de referencia en Jupyter (carpeta `Downloads\ARES-X_proyecto_2026-11-10\ares-x`).
+Comparación de este repositorio con la implementación de referencia en Jupyter (el proyecto de ejemplo del usuario, que no está en este repositorio).
 
 Método:
 - Se leyó el código de ambos proyectos.

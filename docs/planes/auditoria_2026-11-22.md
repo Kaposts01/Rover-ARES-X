@@ -16,7 +16,7 @@ El panel derecho no mostraba la decisión del paso. Volvía a calcular un labora
 | RNA | `GET /rna`: volvía a leer los sensores desde la celda nueva y decidía con velocidad 0,5 | en el paso 11 el panel dijo «barranco 100 %» y el motor decidió con «libre 100 %» |
 | Genético | `GET /ag`: volvía a correr el AG del laboratorio desde la posición actual con los pesos del laboratorio, solo cada 8 pasos o al cambiar la firma | otro AG, el del plan en juego. El panel mostraba «ruta no viable» y AG-FALLBACK-GARANTIA de un AG que no era el que jugaba |
 
-El ejemplo lo resuelve con «seguir la misión en vivo»: recarga los controles con la lectura real del paso (`vista3d_ui.js:429-446`, `app.py:330-339`).
+El ejemplo lo resuelve con «seguir la misión en vivo»: recarga los controles con la lectura real del paso.
 
 **Corrección:**
 - `Mision.paso_mision` guarda `ultima_ia`, solo como registro (sin azar ni efecto en las decisiones): rasgos de la RNA, probabilidades usadas, distancia, batería, inclinación y temperatura del difuso.

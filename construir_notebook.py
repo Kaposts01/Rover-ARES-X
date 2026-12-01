@@ -10,7 +10,28 @@ import nbformat as nbf
 
 RAIZ = Path(__file__).resolve().parent
 MODULOS = ["simulador.py", "rna.py", "difuso.py", "genetico.py", "integracion.py", "intervencion.py"]
-IMPORT_LOCAL = re.compile(r"^from (simulador|rna|difuso|genetico|integracion|intervencion) import")
+IMPORT_LOCAL = re.compile(r"^(from (simulador|rna|difuso|genetico|integracion|intervencion) import|import simulador$)")
+
+# Desde ARX-94 rna, genetico e integracion hacen `import simulador` y leen o cambian en tiempo de ejecución
+# atributos del módulo (MUNDO_V1, FIRMA_BARRANCO_ACTIVA). En el notebook todo vive en un solo espacio de
+# nombres, así que `simulador` pasa a ser un objeto que lee y escribe esas variables globales.
+ALIAS_SIMULADOR = """
+
+class _ModuloEnNotebook:
+    \"\"\"En el notebook, `simulador.X` lee y escribe la variable global X de esta sesión.\"\"\"
+
+    def __getattr__(self, nombre):
+        try:
+            return globals()[nombre]
+        except KeyError:
+            raise AttributeError(nombre) from None
+
+    def __setattr__(self, nombre, valor):
+        globals()[nombre] = valor
+
+
+simulador = _ModuloEnNotebook()
+"""
 
 
 def quitar_imports_locales(texto: str) -> str:
@@ -32,7 +53,8 @@ def quitar_imports_locales(texto: str) -> str:
 def codigo_modulo(nombre: str) -> str:
     texto = (RAIZ / nombre).read_text(encoding="utf-8")
     # El docstring del módulo pasa a ser comentario de la celda, para no duplicar encabezados
-    return f"# ----- {nombre} -----\n" + quitar_imports_locales(texto)
+    codigo = f"# ----- {nombre} -----\n" + quitar_imports_locales(texto)
+    return codigo + ALIAS_SIMULADOR if nombre == "simulador.py" else codigo
 
 
 CELDA_INTRO = """# ARES-X: rover autónomo con IA híbrida (RNA + lógica difusa + algoritmo genético)

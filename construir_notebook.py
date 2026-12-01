@@ -10,7 +10,28 @@ import nbformat as nbf
 
 RAIZ = Path(__file__).resolve().parent
 MODULOS = ["simulador.py", "rna.py", "difuso.py", "genetico.py", "integracion.py", "intervencion.py"]
-IMPORT_LOCAL = re.compile(r"^from (simulador|rna|difuso|genetico|integracion|intervencion) import")
+IMPORT_LOCAL = re.compile(r"^(from (simulador|rna|difuso|genetico|integracion|intervencion) import|import simulador$)")
+
+# Desde ARX-94 rna, genetico e integracion hacen `import simulador` y leen o cambian en tiempo de ejecución
+# atributos del módulo (MUNDO_V1, FIRMA_BARRANCO_ACTIVA). En el notebook todo vive en un solo espacio de
+# nombres, así que `simulador` pasa a ser un objeto que lee y escribe esas variables globales.
+ALIAS_SIMULADOR = """
+
+class _ModuloEnNotebook:
+    \"\"\"En el notebook, `simulador.X` lee y escribe la variable global X de esta sesión.\"\"\"
+
+    def __getattr__(self, nombre):
+        try:
+            return globals()[nombre]
+        except KeyError:
+            raise AttributeError(nombre) from None
+
+    def __setattr__(self, nombre, valor):
+        globals()[nombre] = valor
+
+
+simulador = _ModuloEnNotebook()
+"""
 
 
 def quitar_imports_locales(texto: str) -> str:
@@ -32,7 +53,8 @@ def quitar_imports_locales(texto: str) -> str:
 def codigo_modulo(nombre: str) -> str:
     texto = (RAIZ / nombre).read_text(encoding="utf-8")
     # El docstring del módulo pasa a ser comentario de la celda, para no duplicar encabezados
-    return f"# ----- {nombre} -----\n" + quitar_imports_locales(texto)
+    codigo = f"# ----- {nombre} -----\n" + quitar_imports_locales(texto)
+    return codigo + ALIAS_SIMULADOR if nombre == "simulador.py" else codigo
 
 
 CELDA_INTRO = """# ARES-X: rover autónomo con IA híbrida (RNA + lógica difusa + algoritmo genético)
@@ -42,7 +64,7 @@ CELDA_INTRO = """# ARES-X: rover autónomo con IA híbrida (RNA + lógica difusa
 **Alcance de esta entrega:**
 - Mapa de Marte reproducible por semilla, con obstáculos, barrancos y sitios científicos.
 - **RNA** (MLP 32-16) que clasifica libre, obstáculo o barranco con partición por mapas.
-- **Lógica difusa** Mamdani con 9 reglas, para la velocidad.
+- **Lógica difusa** Mamdani con 11 reglas (dos de ellas de temperatura), para la velocidad.
 - **Algoritmo genético** con K puntos de paso, para la ruta, sobre el mapa estimado (ev3-d01, ev3-d02).
 - **Supervisor** de seguridad con vetos y códigos de motivo, y replanteo con BFS (ev3-d07, opción B).
 - **Experimento** de 20 semillas con dos ablaciones (sin RNA, sin difuso).
@@ -155,23 +177,25 @@ else:
 
 CELDA_CONCLUSIONES = """## 7. Resultados, limitaciones y conclusiones
 
+*Cifras de la ejecución de este notebook desde cero con el código actual (mundo y sensores de ARX-94, 30/11). Si cambia el código, hay que volver a ejecutarlo y revisar estas cifras.*
+
 **Experimento (20 semillas, mapas de Marte, movimiento en 8 direcciones)**
-- Híbrido: 100 % de éxito, 0 colisiones, 0 barrancos pisados, 1,7 sitios de media, mediana de 39,5 pasos y batería media de 61,1 %.
-- Ablaciones (sin RNA, sin difuso): mismas cifras. Con los sensores activos, la RNA y el difuso no cambian el resultado final en este escenario.
-- RNA en prueba (modelo del notebook: 60 mapas, 400 muestras por mapa): macro-F1 0,928 y recall de barrancos 0,943 (33 de 35). La línea base por clase mayoritaria es 0,927.
+- Híbrido: 100 % de éxito, 0 colisiones, 0 barrancos pisados, 3,0 sitios de media (de 3), mediana de 49 pasos (desviación 9,95) y batería media de 49,6 %.
+- Ablaciones: sin difuso, las mismas cifras; sin RNA, igual salvo la batería media (49,3 %) y la desviación de pasos (9,60). Con los sensores activos, la RNA y el difuso casi no cambian el resultado final en este escenario.
+- RNA en prueba (modelo del notebook: 60 mapas, 400 muestras por mapa, prueba retenida en los mapas 51 a 59): macro-F1 0,890 y recall de barrancos 0,767 (23 de 30); 14 celdas libres marcadas como barranco. La línea base por clase mayoritaria (exactitud) es 0,939.
 
 **Prueba causal (intervención forzada)**
 - RNA forzada a barranco: la decisión cambia en 20 de 20 semillas desde el paso 1; el éxito cae a 0 % porque el supervisor veta sin parar.
-- RNA forzada a libre: no cambia ninguna decisión (0 de 20).
-- Velocidad del difuso forzada a 0: la decisión cambia en 20 de 20; el éxito cae a 0 %.
+- RNA forzada a libre: la decisión cambia en 3 de 20 semillas (primer cambio, mediana en el paso 19); el éxito sigue en 100 %.
+- Velocidad del difuso forzada a 0: la decisión cambia en 20 de 20; el éxito cae a 0 % (el rover no avanza en 400 pasos).
 - Velocidad del difuso forzada a 1: la decisión cambia en 20 de 20; el éxito sigue en 100 %.
 
 **Combate**
-- En modo automático, con dos drones activos, la semilla 11 llega al refugio en 52 pasos, sin colisiones.
+- No se calcula en este notebook: la decisión de combate vive en la capa de la API (ver el README).
 
 **Limitaciones conocidas**
-- Falso positivo del sensor: con ruido, una celda libre puede quedar marcada como obstáculo y el plan puede dar SIN_RUTA aunque el mapa real tenga camino.
-- El plan omite sitios científicos por energía: se visitan 1,7 de 3 de media.
+- Falso positivo del sensor: con ruido, una celda libre puede quedar marcada como obstáculo o barranco y el plan puede dar SIN_RUTA aunque el mapa real tenga camino.
+- El recall de barrancos (23 de 30) se mide sobre pocos casos: el margen estadístico es amplio.
 - El supervisor está congelado y no conoce a los drones: la decisión de combate vive en la capa de la API.
 - Los modos rna, difuso y ag muestran sus paneles, pero el paso lo da siempre el pipeline completo.
 
